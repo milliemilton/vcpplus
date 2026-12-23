@@ -1,0 +1,120 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Permanent release signing material lives OUTSIDE the project tree.
+// Path can be overridden with OPENTUNNEL_KEYSTORE_PROPERTIES or the individual
+// KEYSTORE_FILE / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD env vars.
+def keystorePropsPath = System.getenv('OPENTUNNEL_KEYSTORE_PROPERTIES') ?: '/workspace/signing/opentunnel-keystore.properties'
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = new File(keystorePropsPath)
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { reader -> keystoreProperties.load(reader) }
+}
+
+def releaseStoreFile = System.getenv('KEYSTORE_FILE') ?: keystoreProperties.getProperty('storeFile')
+def releaseStorePassword = System.getenv('KEYSTORE_PASSWORD') ?: keystoreProperties.getProperty('storePassword')
+def releaseKeyAlias = System.getenv('KEY_ALIAS') ?: keystoreProperties.getProperty('keyAlias')
+def releaseKeyPassword = System.getenv('KEY_PASSWORD') ?: keystoreProperties.getProperty('keyPassword')
+def resolvedStoreFile = releaseStoreFile ? new File(releaseStoreFile) : null
+def hasReleaseSigning = resolvedStoreFile != null && resolvedStoreFile.exists() && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+
+android {
+    namespace 'com.opentunnel.app'
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "com.opentunnel.app"
+        minSdk rootProject.ext.minSdkVersion
+        targetSdk rootProject.ext.targetSdkVersion
+        versionCode 10
+        versionName "0.5.5"
+        // Single-ABI build: arm64-v8a only.
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile resolvedStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled false
+            zipAlignEnabled true
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        disable 'MissingTranslation'
+        disable 'ExtraTranslation'
+    }
+
+    packaging {
+        jniLibs {
+            // Strip non-arm64-v8a native libraries from AAR dependencies (libv2ray, wg tunnel).
+            excludes += ['lib/armeabi-v7a/**', 'lib/x86/**', 'lib/x86_64/**']
+            // Compress .so files in the APK (smaller download); extracted on install.
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += ['META-INF/*.version', 'META-INF/MANIFEST.MF', 'META-INF/maven/**', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF', 'META-INF/versions/*/OSGI-INF/MANIFEST.MF']
+        }
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = false
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.recyclerview:recyclerview:1.1.0'
+    implementation 'androidx.drawerlayout:drawerlayout:1.1.1'
+    // Xray-core based native engine (VLESS / VMess / Trojan / Shadowsocks / XHTTP + tun inbound)
+    implementation(name: 'libv2ray', ext: 'aar')
+    // WireGuard (Go userspace backend, wg-go) — arm64-v8a libwg-go.so
+    implementation 'com.wireguard.android:tunnel:1.0.20260102'
+    // OpenVPN 3 core (libovpn3.so) + IKEv2 / strongSwan engines (legacy 1.1.3 family, basevpnprotocols 1.1.x)
+    implementation 'io.github.tim06:openvpn:1.1.3'
+    implementation 'io.github.tim06:ikev2:1.1.3'
+    // AmneziaWG (Go userspace backend, libawg-go.so + libawg.so + libawg-quick.so, arm64-v8a)
+    // Built from amnezia-vpn/amneziawg-android (org.amnezia.awg.*), no collision with libwg-go.so.
+    implementation(name: 'tunnel-release', ext: 'aar')
+    // OpenConnect JNI wrapper (org.infradead.libopenconnect.LibOpenConnect); native libs are in jniLibs.
+    implementation files('libs/openconnect-wrapper.jar')
+    // SSTP engine (pure Kotlin, no native libs) — unified 3.x VPNProtocols runtime
+    implementation 'io.github.tim06:vpnprotocols-sstp:3.0.4'
+    // SstpConfiguration JSON serialisation used to build the VpnConfig payload
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3'
+    // SSH tunnel engine: maintained JSch fork (pure Java, zero native libs; Ed25519/ECDSA/OpenSSH keys)
+    implementation 'com.github.mwiede:jsch:0.2.25'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

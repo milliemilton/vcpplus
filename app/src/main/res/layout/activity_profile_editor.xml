@@ -1,0 +1,2962 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/editor_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/ot_bg"
+    android:orientation="vertical">
+
+    <!-- Toolbar: back / title / save ✓ / cancel × -->
+    <LinearLayout
+        android:id="@+id/editor_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:background="?attr/ot_bg_dark"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="4dp">
+
+        <ImageButton
+            android:id="@+id/btn_editor_back"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back"
+            android:src="@drawable/ic_arrow_back"
+            android:tint="?attr/ot_text_primary" />
+
+        <TextView
+            android:id="@+id/tv_editor_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="VPN Client Pro+"
+            android:textColor="?attr/ot_text_primary"
+            android:textSize="19sp" />
+
+        <ImageButton
+            android:id="@+id/btn_editor_save"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Save"
+            android:padding="9dp"
+            android:src="@drawable/ic_check"
+            android:tint="?attr/ot_text_primary" />
+
+        <ImageButton
+            android:id="@+id/btn_editor_cancel"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Cancel"
+            android:padding="10dp"
+            android:src="@drawable/ic_close"
+            android:tint="?attr/ot_text_primary" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/ot_divider" />
+
+    <ScrollView
+        android:id="@+id/editor_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="32dp">
+
+            <TextView
+                android:id="@+id/tv_protocol"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:letterSpacing="0.06"
+                android:text="XRAY / V2RAY PROFILE"
+                android:textColor="?attr/ot_accent"
+                android:textSize="11sp" />
+
+            <!-- Common -->
+            <TextView
+                style="@style/FieldLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Name" />
+
+            <EditText
+                android:id="@+id/et_name"
+                style="@style/FieldValue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Profile name"
+                android:inputType="text" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Group" />
+
+            <EditText
+                android:id="@+id/et_group"
+                style="@style/FieldValue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Optional group"
+                android:inputType="text" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="3"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Server" />
+
+                    <EditText
+                        android:id="@+id/et_server"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="host or IP"
+                        android:inputType="textUri" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="14dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Port" />
+
+                    <EditText
+                        android:id="@+id/et_port"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="443"
+                        android:inputType="number" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================= SHADOWSOCKS ================= -->
+            <LinearLayout
+                android:id="@+id/section_ss"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Shadowsocks cipher (method)" />
+
+                <LinearLayout
+                    android:id="@+id/ss_method_dropdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/edit_underline"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="7dp">
+
+                    <TextView
+                        android:id="@+id/tv_ss_method"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="aes-256-gcm"
+                        android:textColor="?attr/ot_text_primary"
+                        android:textSize="13sp" />
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="Choose cipher"
+                        android:src="@drawable/ic_chevron_down_small" />
+                </LinearLayout>
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Password" />
+
+                <EditText
+                    android:id="@+id/et_ss_password"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="Shadowsocks password"
+                    android:inputType="textPassword" />
+
+                <CheckBox
+                    android:id="@+id/cb_ss_show_password"
+                    style="@style/DenseCheck"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Show password" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Plugin (optional, SIP003)" />
+
+                <EditText
+                    android:id="@+id/et_ss_plugin"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="e.g. v2ray-plugin"
+                    android:inputType="textNoSuggestions" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Plugin opts (optional)" />
+
+                <EditText
+                    android:id="@+id/et_ss_plugin_opts"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="e.g. tls;host=example.com"
+                    android:inputType="textNoSuggestions" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Note: the bundled Xray core ignores SIP003 plugins; plugin fields are stored for reference only."
+                    android:textColor="?attr/ot_text_hint"
+                    android:textSize="10sp" />
+
+                <Button
+                    android:id="@+id/btn_ss_paste_uri"
+                    style="@style/FlatButtonAccent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="6dp"
+                    android:text="PASTE ss:// URI" />
+
+                <TextView
+                    android:id="@+id/tv_adv_ss"
+                    style="@style/FlatButtonAccent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="▸ ADVANCED OPTIONS (Shadowsocks)" />
+
+                <LinearLayout
+                    android:id="@+id/panel_adv_ss"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <CheckBox
+                        android:id="@+id/cb_ss_mux"
+                        style="@style/DenseCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="MUX (multiplex requests on one connection)" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="MUX concurrency (1-16)" />
+
+                        <EditText
+                            android:id="@+id/et_ss_mux_concurrency"
+                            style="@style/FieldValue"
+                            android:layout_width="120dp"
+                            android:layout_height="wrap_content"
+                            android:hint="8"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <CheckBox
+                        android:id="@+id/cb_ss_fragment"
+                        style="@style/DenseCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="TLS fragment (freedom outbound + dialerProxy)" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="packets" />
+
+                            <EditText
+                                android:id="@+id/et_ss_fragment_packets"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="tlshello"
+                                android:inputType="textNoSuggestions" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="length" />
+
+                            <EditText
+                                android:id="@+id/et_ss_fragment_length"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="100-200"
+                                android:inputType="textNoSuggestions" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="interval" />
+
+                            <EditText
+                                android:id="@+id/et_ss_fragment_interval"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="10-20"
+                                android:inputType="textNoSuggestions" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================= XRAY ================= -->
+            <LinearLayout
+                android:id="@+id/section_xray"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Share URI (vless:// · vmess:// · trojan:// · ss://)" />
+
+                <EditText
+                    android:id="@+id/et_xray_uri"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="vless://uuid@host:443?type=ws&amp;security=tls#Name"
+                    android:inputType="textUri" />
+
+                <Button
+                    android:id="@+id/btn_parse_uri"
+                    style="@style/FlatButtonAccent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="4dp"
+                    android:text="PARSE URI INTO FIELDS" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Protocol type" />
+
+                <RadioGroup
+                    android:id="@+id/rg_xtype"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/rb_vless"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="VLESS" />
+
+                    <RadioButton
+                        android:id="@+id/rb_vmess"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="VMess" />
+
+                    <RadioButton
+                        android:id="@+id/rb_trojan"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="Trojan" />
+
+                    <RadioButton
+                        android:id="@+id/rb_ss"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="SS" />
+                </RadioGroup>
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="UUID (VLESS / VMess)" />
+
+                <EditText
+                    android:id="@+id/et_uuid"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                    android:inputType="textNoSuggestions" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Password (Trojan / Shadowsocks)" />
+
+                <EditText
+                    android:id="@+id/et_password"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textNoSuggestions" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Shadowsocks method" />
+
+                        <EditText
+                            android:id="@+id/et_method"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="aes-256-gcm"
+                            android:inputType="textNoSuggestions" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="VMess alterId" />
+
+                        <EditText
+                            android:id="@+id/et_alter_id"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="0"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1.4"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="VLESS flow" />
+
+                        <EditText
+                            android:id="@+id/et_flow"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="xtls-rprx-vision"
+                            android:inputType="textNoSuggestions" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Transport" />
+
+                <RadioGroup
+                    android:id="@+id/rg_network"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/rb_net_tcp"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="tcp" />
+
+                    <RadioButton
+                        android:id="@+id/rb_net_ws"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="ws" />
+
+                    <RadioButton
+                        android:id="@+id/rb_net_grpc"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="grpc" />
+
+                    <RadioButton
+                        android:id="@+id/rb_net_xhttp"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="xhttp" />
+
+                    <RadioButton
+                        android:id="@+id/rb_net_kcp"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="kcp" />
+
+                    <RadioButton
+                        android:id="@+id/rb_net_h2"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="h2" />
+                </RadioGroup>
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Security" />
+
+                <RadioGroup
+                    android:id="@+id/rg_security"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/rb_sec_none"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="none" />
+
+                    <RadioButton
+                        android:id="@+id/rb_sec_tls"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="tls" />
+
+                    <RadioButton
+                        android:id="@+id/rb_sec_reality"
+                        style="@style/DenseRadio"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="reality" />
+                </RadioGroup>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.5"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="SNI" />
+
+                        <EditText
+                            android:id="@+id/et_sni"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="server name"
+                            android:inputType="textUri" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1.5"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Host header" />
+
+                        <EditText
+                            android:id="@+id/et_ws_host"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textUri" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.5"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Path (ws / xhttp)" />
+
+                        <EditText
+                            android:id="@+id/et_ws_path"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="/"
+                            android:inputType="textUri" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1.5"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="gRPC serviceName" />
+
+                        <EditText
+                            android:id="@+id/et_grpc"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textNoSuggestions" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="XHTTP mode" />
+
+                        <EditText
+                            android:id="@+id/et_xhttp_mode"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="auto"
+                            android:inputType="textNoSuggestions" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Fingerprint (uTLS)" />
+
+                        <EditText
+                            android:id="@+id/et_fp"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="chrome"
+                            android:inputType="textNoSuggestions" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="ALPN" />
+
+                        <EditText
+                            android:id="@+id/et_alpn"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="h2,http/1.1"
+                            android:inputType="textNoSuggestions" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.5"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="REALITY publicKey" />
+
+                        <EditText
+                            android:id="@+id/et_pbk"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textNoSuggestions" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="shortId" />
+
+                        <EditText
+                            android:id="@+id/et_sid"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textNoSuggestions" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="spiderX" />
+
+                        <EditText
+                            android:id="@+id/et_spx"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textUri" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Raw Xray JSON config (optional — replaces the fields above when set)" />
+
+                <EditText
+                    android:id="@+id/et_xray_json"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="110dp"
+                    android:fontFamily="monospace"
+                    android:gravity="top"
+                    android:hint="{ &quot;outbounds&quot;: [ ... ] }"
+                    android:inputType="textMultiLine|textNoSuggestions"
+                    android:scrollbars="vertical"
+                    android:singleLine="false"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/tv_adv_xray"
+                    style="@style/FlatButtonAccent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="▸ ADVANCED OPTIONS (Xray / V2Ray)" />
+
+                <LinearLayout
+                    android:id="@+id/panel_adv_xray"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <CheckBox
+                        android:id="@+id/cb_xray_allow_insecure"
+                        style="@style/DenseCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Allow insecure TLS (skip certificate verification)" />
+
+                    <CheckBox
+                        android:id="@+id/cb_xray_mux"
+                        style="@style/DenseCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="MUX (multiplex requests on one connection)" />
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="MUX concurrency (1-16)" />
+
+                    <EditText
+                        android:id="@+id/et_xray_mux_concurrency"
+                        style="@style/FieldValue"
+                        android:layout_width="120dp"
+                        android:layout_height="wrap_content"
+                        android:hint="8"
+                        android:inputType="number" />
+
+                    <CheckBox
+                        android:id="@+id/cb_xray_fragment"
+                        style="@style/DenseCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="TLS fragment (freedom outbound + dialerProxy)" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="packets" />
+
+                            <EditText
+                                android:id="@+id/et_xray_fragment_packets"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="tlshello"
+                                android:inputType="textNoSuggestions" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="length" />
+
+                            <EditText
+                                android:id="@+id/et_xray_fragment_length"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="100-200"
+                                android:inputType="textNoSuggestions" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="interval" />
+
+                            <EditText
+                                android:id="@+id/et_xray_fragment_interval"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="10-20"
+                                android:inputType="textNoSuggestions" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="allowInsecure sets tlsSettings.allowInsecure. MUX writes mux.enabled + concurrency on the proxy outbound (skipped for VLESS xtls-rprx-vision flow). Fragment writes a freedom outbound settings.fragment chained via sockopt.dialerProxy."
+                        android:textColor="?attr/ot_text_hint"
+                        android:textSize="10sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================= WIREGUARD / AMNEZIAWG ================= -->
+            <LinearLayout
+                android:id="@+id/section_wg"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="PrivateKey" />
+
+                <EditText
+                    android:id="@+id/et_private_key"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textNoSuggestions" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Peer PublicKey" />
+
+                <EditText
+                    android:id="@+id/et_public_key"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textNoSuggestions" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="PresharedKey (optional)" />
+
+                <EditText
+                    android:id="@+id/et_preshared_key"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="textNoSuggestions" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Address" />
+
+                <EditText
+                    android:id="@+id/et_address"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="10.0.0.2/32"
+                    android:inputType="textNoSuggestions" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="2.2"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Endpoint" />
+
+                        <EditText
+                            android:id="@+id/et_endpoint"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="host:51820"
+                            android:inputType="textUri" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="PersistentKeepalive" />
+
+                        <EditText
+                            android:id="@+id/et_keepalive"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="0 or 25"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="MTU" />
+
+                        <EditText
+                            android:id="@+id/et_wg_mtu"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="1420"
+                            android:inputType="number" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AllowedIPs" />
+
+                <EditText
+                    android:id="@+id/et_allowed_ips"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="0.0.0.0/0, ::/0"
+                    android:inputType="textNoSuggestions" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ListenPort (optional, empty = random)" />
+
+                <EditText
+                    android:id="@+id/et_listen_port"
+                    style="@style/FieldValue"
+                    android:layout_width="140dp"
+                    android:layout_height="wrap_content"
+                    android:hint="e.g. 51820"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Reserved (optional, 3 bytes for Proxy mode)" />
+
+                <EditText
+                    android:id="@+id/et_wg_reserved"
+                    style="@style/FieldValue"
+                    android:layout_width="180dp"
+                    android:layout_height="wrap_content"
+                    android:hint="e.g. 1,2,3"
+                    android:inputType="textNoSuggestions" />
+
+                <Button
+                    android:id="@+id/btn_import_conf"
+                    style="@style/FlatButtonAccent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="6dp"
+                    android:text="PASTE / IMPORT .CONF" />
+            </LinearLayout>
+
+            <!-- AmneziaWG obfuscation params -->
+            <LinearLayout
+                android:id="@+id/section_awg_params"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="AmneziaWG obfuscation" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Jc" />
+
+                        <EditText
+                            android:id="@+id/et_jc"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Jmin" />
+
+                        <EditText
+                            android:id="@+id/et_jmin"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Jmax" />
+
+                        <EditText
+                            android:id="@+id/et_jmax"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="S1" />
+
+                        <EditText
+                            android:id="@+id/et_s1"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="S2" />
+
+                        <EditText
+                            android:id="@+id/et_s2"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="H1" />
+
+                        <EditText
+                            android:id="@+id/et_h1"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="H2" />
+
+                        <EditText
+                            android:id="@+id/et_h2"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="H3" />
+
+                        <EditText
+                            android:id="@+id/et_h3"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="H4" />
+
+                        <EditText
+                            android:id="@+id/et_h4"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="number" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btn_awg_randomize"
+                    style="@style/FlatButtonAccent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="end"
+                    android:layout_marginTop="4dp"
+                    android:text="RANDOMIZE MIMIC" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="AmneziaWG parameters (Jc, Jmin, Jmax, S1, S2, H1-H4) are validated and saved, and .conf import/export covers all of them. Ready for the GitHub Actions :tunnel AAR (libawg-go.so); until that native engine lands, connecting logs an honest notice and stays disconnected."
+                    android:textColor="?attr/ot_text_hint"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- ================= PHASE 2 PROTOCOLS ================= -->
+            <LinearLayout
+                android:id="@+id/section_phase2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/row_username"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Username" />
+
+                    <EditText
+                        android:id="@+id/et_username"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/row_password"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Password" />
+
+                    <EditText
+                        android:id="@+id/et_phase2_password"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textNoSuggestions" />
+                </LinearLayout>
+
+                <!-- ================= OPENVPN TRANSPORT + ADVANCED ================= -->
+                <LinearLayout
+                    android:id="@+id/section_ovpn_main"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Transport / protocol" />
+
+                    <RadioGroup
+                        android:id="@+id/rg_ovpn_proto"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/rb_ovpn_udp"
+                            style="@style/DenseRadio"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="UDP" />
+
+                        <RadioButton
+                            android:id="@+id/rb_ovpn_tcp"
+                            style="@style/DenseRadio"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="TCP" />
+                    </RadioGroup>
+
+                    <TextView
+                        android:id="@+id/tv_adv_ovpn"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:text="▸ ADVANCED OPTIONS (OpenVPN)" />
+
+                    <LinearLayout
+                        android:id="@+id/panel_adv_ovpn"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Data cipher" />
+
+                        <LinearLayout
+                            android:id="@+id/ovpn_cipher_dropdown"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/edit_underline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingTop="6dp"
+                            android:paddingBottom="7dp">
+
+                            <TextView
+                                android:id="@+id/tv_ovpn_cipher"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="&lt;keep config&gt;"
+                                android:textColor="?attr/ot_text_primary"
+                                android:textSize="13sp" />
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:contentDescription="Choose cipher"
+                                android:src="@drawable/ic_chevron_down_small" />
+                        </LinearLayout>
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Auth digest" />
+
+                        <LinearLayout
+                            android:id="@+id/ovpn_auth_dropdown"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/edit_underline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingTop="6dp"
+                            android:paddingBottom="7dp">
+
+                            <TextView
+                                android:id="@+id/tv_ovpn_auth"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="&lt;keep config&gt;"
+                                android:textColor="?attr/ot_text_primary"
+                                android:textSize="13sp" />
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:contentDescription="Choose auth digest"
+                                android:src="@drawable/ic_chevron_down_small" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/FieldLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="TLS min version" />
+
+                                <LinearLayout
+                                    android:id="@+id/ovpn_tlsmin_dropdown"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/edit_underline"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal"
+                                    android:paddingTop="6dp"
+                                    android:paddingBottom="7dp">
+
+                                    <TextView
+                                        android:id="@+id/tv_ovpn_tlsmin"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="&lt;keep config&gt;"
+                                        android:textColor="?attr/ot_text_primary"
+                                        android:textSize="13sp" />
+
+                                    <ImageView
+                                        android:layout_width="18dp"
+                                        android:layout_height="18dp"
+                                        android:contentDescription="Choose TLS minimum"
+                                        android:src="@drawable/ic_chevron_down_small" />
+                                </LinearLayout>
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="14dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/FieldLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Compression" />
+
+                                <LinearLayout
+                                    android:id="@+id/ovpn_compress_dropdown"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/edit_underline"
+                                    android:clickable="true"
+                                    android:focusable="true"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal"
+                                    android:paddingTop="6dp"
+                                    android:paddingBottom="7dp">
+
+                                    <TextView
+                                        android:id="@+id/tv_ovpn_compress"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:text="&lt;keep config&gt;"
+                                        android:textColor="?attr/ot_text_primary"
+                                        android:textSize="13sp" />
+
+                                    <ImageView
+                                        android:layout_width="18dp"
+                                        android:layout_height="18dp"
+                                        android:contentDescription="Choose compression"
+                                        android:src="@drawable/ic_chevron_down_small" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/FieldLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="mssfix" />
+
+                                <EditText
+                                    android:id="@+id/et_ovpn_mssfix"
+                                    style="@style/FieldValue"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:hint="e.g. 1492"
+                                    android:inputType="number" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/FieldLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="ping (sec)" />
+
+                                <EditText
+                                    android:id="@+id/et_ovpn_ping"
+                                    style="@style/FieldValue"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:hint="e.g. 10"
+                                    android:inputType="number" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/FieldLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="ping-restart (sec)" />
+
+                                <EditText
+                                    android:id="@+id/et_ovpn_ping_restart"
+                                    style="@style/FieldValue"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:hint="e.g. 60"
+                                    android:inputType="number" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <CheckBox
+                            android:id="@+id/cb_ovpn_remote_cert"
+                            style="@style/DenseCheck"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Verify server cert (remote-cert-tls server)" />
+
+                        <CheckBox
+                            android:id="@+id/cb_ovpn_redirect"
+                            style="@style/DenseCheck"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Redirect gateway (redirect-gateway def1)" />
+
+                        <CheckBox
+                            android:id="@+id/cb_ovpn_block_ipv6"
+                            style="@style/DenseCheck"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Block IPv6 (block-ipv6)" />
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Custom directives (appended verbatim)" />
+
+                        <EditText
+                            android:id="@+id/et_ovpn_custom"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="80dp"
+                            android:fontFamily="monospace"
+                            android:gravity="top"
+                            android:hint="e.g. route-nopull"
+                            android:inputType="textMultiLine|textNoSuggestions"
+                            android:scrollbars="vertical"
+                            android:singleLine="false"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+            <!-- ================= OPENVPN OBFUSCATION ================= -->
+            <LinearLayout
+                android:id="@+id/section_ovpn_obfs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.04"
+                    android:text="OpenVPN obfuscation (XOR / obfs3 / obfs4)"
+                    android:textColor="?attr/ot_accent"
+                    android:textSize="11sp" />
+
+                <RadioGroup
+                    android:id="@+id/rg_ovpn_obfs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <RadioButton
+                        android:id="@+id/rb_ovpn_obfs_none"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="None" />
+
+                    <RadioButton
+                        android:id="@+id/rb_ovpn_obfs_xor"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="XOR scramble" />
+
+                    <RadioButton
+                        android:id="@+id/rb_ovpn_obfs_obfs3"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="obfs3" />
+
+                    <RadioButton
+                        android:id="@+id/rb_ovpn_obfs_obfs4"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="obfs4" />
+                </RadioGroup>
+
+                <TextView
+                    android:id="@+id/tv_ovpn_obfs_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="?attr/ot_text_hint"
+                    android:textSize="10sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/panel_ovpn_xor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Scramble password" />
+
+                    <EditText
+                        android:id="@+id/et_ovpn_obfs_password"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textNoSuggestions" />
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Scramble method" />
+
+                    <RadioGroup
+                        android:id="@+id/rg_ovpn_scramble"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <RadioButton
+                            android:id="@+id/rb_scramble_reverse"
+                            style="@style/DenseRadio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="reverse" />
+
+                        <RadioButton
+                            android:id="@+id/rb_scramble_xormask"
+                            style="@style/DenseRadio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="xormask" />
+
+                        <RadioButton
+                            android:id="@+id/rb_scramble_xorptrpos"
+                            style="@style/DenseRadio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="xorptrpos" />
+
+                        <RadioButton
+                            android:id="@+id/rb_scramble_obfuscate"
+                            style="@style/DenseRadio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="obfuscate" />
+                    </RadioGroup>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/panel_ovpn_obfs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="obfs remote host (optional — defaults to server)" />
+
+                    <EditText
+                        android:id="@+id/et_ovpn_obfs_remote"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="e.g. 203.0.113.5"
+                        android:inputType="textNoSuggestions" />
+
+                    <LinearLayout
+                        android:id="@+id/panel_ovpn_obfs4_extra"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="obfs port" />
+
+                            <EditText
+                                android:id="@+id/et_ovpn_obfs_port"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="e.g. 443"
+                                android:inputType="number" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="iat-mode (obfs4: 0/1/2)" />
+
+                            <EditText
+                                android:id="@+id/et_ovpn_obfs_iat"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="0"
+                                android:inputType="number" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="obfs4 certificate (cert=...)" />
+
+                    <EditText
+                        android:id="@+id/et_ovpn_obfs_cert"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:inputType="textNoSuggestions"
+                        android:textSize="11sp" />
+                    </LinearLayout>
+
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="XOR scramble runs in the bundled OpenVPN 2.7 binary (libopenvpn-xor.so). obfs3 / obfs4 run over TCP through the bundled obfs4proxy (libobfs4proxy.so) local relay. All fields are stored, backed up and exported."
+                    android:textColor="?attr/ot_text_hint"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+                <!-- ================= OPENCONNECT ADVANCED ================= -->
+                <LinearLayout
+                    android:id="@+id/section_openconnect_adv"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tv_adv_openconnect"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:text="▸ ADVANCED OPTIONS (OpenConnect)" />
+
+                    <LinearLayout
+                        android:id="@+id/panel_adv_openconnect"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Protocol flavor" />
+
+                        <LinearLayout
+                            android:id="@+id/oc_protocol_dropdown"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/edit_underline"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingTop="6dp"
+                            android:paddingBottom="7dp">
+
+                            <TextView
+                                android:id="@+id/tv_oc_protocol"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="anyconnect"
+                                android:textColor="?attr/ot_text_primary"
+                                android:textSize="13sp" />
+
+                            <ImageView
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:contentDescription="Choose OpenConnect flavor"
+                                android:src="@drawable/ic_chevron_down_small" />
+                        </LinearLayout>
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Auth group (empty = use Group field)" />
+
+                        <EditText
+                            android:id="@+id/et_oc_auth_group"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textNoSuggestions" />
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Custom User-Agent (optional)" />
+
+                        <EditText
+                            android:id="@+id/et_oc_user_agent"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="default libopenconnect UA"
+                            android:inputType="textNoSuggestions" />
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Server certificate SHA-256 pin (optional)" />
+
+                        <EditText
+                            android:id="@+id/et_oc_cert_pin"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:hint="AA:BB:... or hex"
+                            android:inputType="textNoSuggestions"
+                            android:textSize="11sp" />
+
+                        <CheckBox
+                            android:id="@+id/cb_oc_xml_post"
+                            style="@style/DenseCheck"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="XML POST (setXMLPost; off = legacy HTTP POST)" />
+
+                        <CheckBox
+                            android:id="@+id/cb_oc_ignore_cert"
+                            style="@style/DenseCheck"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Ignore certificate errors (unsafe)" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Calls libopenconnect setProtocol(flavor), setUseragent(...) and setReqMTU(...). When a SHA-256 pin is set, the peer certificate must match it exactly (onValidatePeerCert)."
+                            android:textColor="?attr/ot_text_hint"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- ================= IKEV2 ADVANCED ================= -->
+                <LinearLayout
+                    android:id="@+id/section_ikev2_adv"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tv_adv_ikev2"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:text="▸ ADVANCED OPTIONS (IKEv2)" />
+
+                    <LinearLayout
+                        android:id="@+id/panel_adv_ikev2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/FieldLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Local ID" />
+
+                                <EditText
+                                    android:id="@+id/et_ikev2_local_id"
+                                    style="@style/FieldValue"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:inputType="textNoSuggestions" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="14dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/FieldLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="Remote ID" />
+
+                                <EditText
+                                    android:id="@+id/et_ikev2_remote_id"
+                                    style="@style/FieldValue"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:inputType="textNoSuggestions" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Excluded subnets (comma separated CIDRs)" />
+
+                        <EditText
+                            android:id="@+id/et_ikev2_excluded_subnets"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="e.g. 192.168.0.0/16, 10.0.0.0/8"
+                            android:inputType="textNoSuggestions" />
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="MTU (optional)" />
+
+                        <EditText
+                            android:id="@+id/et_ikev2_mtu"
+                            style="@style/FieldValue"
+                            android:layout_width="120dp"
+                            android:layout_height="wrap_content"
+                            android:hint="1400"
+                            android:inputType="number" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Written to strongSwan VpnProfile: setLocalId, setRemoteId, setExcludedSubnets, setMTU. The bundled strongSwan wrapper verifies the server certificate by default and exposes no separate strict-cert toggle."
+                            android:textColor="?attr/ot_text_hint"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tv_raw_label"
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Config file content" />
+
+                <EditText
+                    android:id="@+id/et_raw_config"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="140dp"
+                    android:fontFamily="monospace"
+                    android:gravity="top"
+                    android:inputType="textMultiLine|textNoSuggestions"
+                    android:scrollbars="vertical"
+                    android:singleLine="false"
+                    android:textSize="11sp" />
+
+                <!-- SSTP options -->
+                <LinearLayout
+                    android:id="@+id/section_sstp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <CheckBox
+                        android:id="@+id/cb_sstp_ignore_cert"
+                        style="@style/DenseCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Ignore certificate errors" />
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="CA certificate (optional, PEM)" />
+
+                    <EditText
+                        android:id="@+id/et_sstp_ca"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:gravity="top"
+                        android:hint="-----BEGIN CERTIFICATE-----"
+                        android:inputType="textMultiLine|textNoSuggestions"
+                        android:minLines="2"
+                        android:singleLine="false"
+                        android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1.4"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="PPP auth (e.g. mschapv2)" />
+
+                            <EditText
+                                android:id="@+id/et_sstp_ppp"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="mschapv2"
+                                android:inputType="textNoSuggestions" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/FieldLabel"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="TLS version" />
+
+                            <EditText
+                                android:id="@+id/et_sstp_tls"
+                                style="@style/FieldValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="tls1_2"
+                                android:inputType="textNoSuggestions" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tv_adv_sstp"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:text="▸ ADVANCED OPTIONS (SSTP)" />
+
+                    <LinearLayout
+                        android:id="@+id/panel_adv_sstp"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="TLS SNI override (optional)" />
+
+                        <EditText
+                            android:id="@+id/et_sstp_sni"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="sni.example.com"
+                            android:inputType="textUri" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="SSTP runtime maps: TLS version (TLSv1–1.3), PPP auth (mschapv2 / pap / eap), ignore cert errors, SNI, custom DNS, MTU (Set tunnel MTU above), auto-reconnect/retry and proxy."
+                            android:textColor="?attr/ot_text_hint"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- OpenConnect legacy TLS -->
+                <LinearLayout
+                    android:id="@+id/section_openconnect_extra"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <CheckBox
+                        android:id="@+id/cb_openconnect_legacy_tls"
+                        style="@style/DenseCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Allow legacy TLS / older ciphers (TLS 1.0–1.1)" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Calls libopenconnect setAllowInsecureCrypto(true) + setPFS(false) for older gateways. The bundled wrapper exposes no raw GnuTLS priority-string setter; libopenconnect itself appends the legacy TLS versions when insecure crypto is allowed."
+                        android:textColor="?attr/ot_text_hint"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="All 8 engines are live in 0.5.0: Xray/V2Ray, AmneziaWG, WireGuard, OpenVPN (2.7 + XOR + auth-user-pass + obfs4proxy), OpenConnect, IKEv2, SSTP and SSH."
+                    android:textColor="?attr/ot_text_hint"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- ================= SSH TUNNEL ================= -->
+            <LinearLayout
+                android:id="@+id/section_ssh"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.04"
+                    android:text="SSH TUNNEL"
+                    android:textColor="?attr/ot_accent"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Username and password are above (password optional when a private key is supplied)."
+                    android:textColor="?attr/ot_text_hint"
+                    android:textSize="10sp" />
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Private key — PEM (optional, e.g. OpenSSH / RSA / ECDSA / Ed25519)" />
+
+                <EditText
+                    android:id="@+id/et_ssh_private_key"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:gravity="top"
+                    android:hint="-----BEGIN OPENSSH PRIVATE KEY-----"
+                    android:inputType="textMultiLine|textNoSuggestions"
+                    android:minLines="3"
+                    android:singleLine="false"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/btn_pick_ssh_key"
+                    style="@style/FlatButtonAccent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="IMPORT PRIVATE KEY FILE" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.4"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Key passphrase (optional)" />
+
+                        <EditText
+                            android:id="@+id/et_ssh_key_passphrase"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textPassword|textNoSuggestions" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Keepalive (sec)" />
+
+                        <EditText
+                            android:id="@+id/et_ssh_keepalive"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="30"
+                            android:inputType="number" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    style="@style/FieldLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Local SOCKS5 port (0 = ephemeral)" />
+
+                <EditText
+                    android:id="@+id/et_ssh_socks_port"
+                    style="@style/FieldValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="0"
+                    android:inputType="number" />
+
+                <TextView
+                    android:id="@+id/tv_adv_ssh"
+                    style="@style/FlatButtonAccent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:text="▸ ADVANCED OPTIONS (SSH)" />
+
+                <LinearLayout
+                    android:id="@+id/panel_adv_ssh"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <CheckBox
+                        android:id="@+id/cb_ssh_compression"
+                        style="@style/DenseCheck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Compression (zlib, requested from server)" />
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Server host-key SHA-256 pin (optional)" />
+
+                    <EditText
+                        android:id="@+id/et_ssh_host_key_pin"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:hint="hex or base64 SHA-256"
+                        android:inputType="textNoSuggestions"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Compression sets JSch compression.s2c / c2s = zlib,none. When a host-key pin is set, the server host key SHA-256 must match or the connection is aborted."
+                        android:textColor="?attr/ot_text_hint"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Engine: com.github.mwiede:jsch 0.2.25 (pure Java). Proxy mode exposes socks5://127.0.0.1:port directly; VPN mode chains Xray TUN inbound to that local SOCKS5. StrictHostKeyChecking=no — the server host key fingerprint is logged honestly on every connect."
+                    android:textColor="?attr/ot_text_hint"
+                    android:textSize="10sp" />
+            </LinearLayout>
+
+            <!-- ================= IKEV2 CERTIFICATE ================= -->
+            <LinearLayout
+                android:id="@+id/section_ikev2_cert"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.04"
+                    android:text="IKEV2 AUTHENTICATION"
+                    android:textColor="?attr/ot_accent"
+                    android:textSize="11sp" />
+
+                <RadioGroup
+                    android:id="@+id/rg_ikev2_auth"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <RadioButton
+                        android:id="@+id/rb_ikev2_eap"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="EAP username / password" />
+
+                    <RadioButton
+                        android:id="@+id/rb_ikev2_cert"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Certificate / EAP-TLS" />
+                </RadioGroup>
+
+                <LinearLayout
+                    android:id="@+id/panel_ikev2_cert"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="CA certificate (.pem/.crt/.cer) — optional; imported into strongSwan local store (valid in EAP and Certificate modes)" />
+
+                    <EditText
+                        android:id="@+id/et_ikev2_ca"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:gravity="top"
+                        android:hint="-----BEGIN CERTIFICATE-----"
+                        android:inputType="textMultiLine|textNoSuggestions"
+                        android:minLines="2"
+                        android:singleLine="false"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/btn_pick_ikev2_ca"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="PICK CA FILE (.crt/.pem/.cer)"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/btn_clear_ikev2_ca"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="CLEAR CA"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Client certificate (.p12/.pfx, stored base64 in profile)" />
+
+                    <TextView
+                        android:id="@+id/tv_ikev2_client_cert_info"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="No PKCS#12 file loaded"
+                        android:textColor="?attr/ot_text_secondary"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/btn_pick_ikev2_p12"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="PICK .P12 / .PFX FILE"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/btn_clear_ikev2_p12"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="CLEAR CLIENT CERT"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Client certificate passphrase (prompted again by KeyChain install)" />
+
+                    <EditText
+                        android:id="@+id/et_ikev2_client_pass"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textNoSuggestions" />
+
+                    <TextView
+                        style="@style/FieldLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Android KeyChain alias of the installed client certificate" />
+
+                    <EditText
+                        android:id="@+id/et_ikev2_client_alias"
+                        style="@style/FieldValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textNoSuggestions" />
+
+                    <TextView
+                        android:id="@+id/btn_ikev2_install_p12"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="INSTALL PKCS#12 IN ANDROID KEYCHAIN"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/btn_ikev2_select_alias"
+                        style="@style/FlatButtonAccent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="SELECT INSTALLED KEYCHAIN CERT"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="The CA certificate is imported into strongSwan's LocalCertificateStore automatically (VpnProfile.certificateAlias). The client certificate + private key must be installed in Android KeyChain (system dialog) and selected here — strongSwan's CharonVpnService loads it via VpnProfile.userCertificateAlias (KeyChain)."
+                        android:textColor="?attr/ot_text_hint"
+                        android:textSize="10sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- ================= COMMON OPTIONS ================= -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="18dp"
+                android:background="?attr/ot_divider" />
+
+            <CheckBox
+                android:id="@+id/cb_set_mtu"
+                style="@style/DenseCheck"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Set tunnel MTU" />
+
+            <EditText
+                android:id="@+id/et_tunnel_mtu"
+                style="@style/FieldValue"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="32dp"
+                android:hint="1500"
+                android:inputType="number" />
+
+            <CheckBox
+                android:id="@+id/cb_set_retry"
+                style="@style/DenseCheck"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Set seconds before retry" />
+
+            <EditText
+                android:id="@+id/et_retry_seconds"
+                style="@style/FieldValue"
+                android:layout_width="120dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="32dp"
+                android:hint="10"
+                android:inputType="number" />
+
+            <CheckBox
+                android:id="@+id/cb_obfuscation"
+                style="@style/DenseCheck"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Enable obfuscation / scramble" />
+
+            <CheckBox
+                android:id="@+id/cb_retry_error"
+                style="@style/DenseCheck"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Retry on error" />
+
+            <LinearLayout
+                android:id="@+id/row_proxy_mode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Use proxy:"
+                    android:textColor="?attr/ot_text_primary"
+                    android:textSize="13sp" />
+
+                <RadioGroup
+                    android:id="@+id/rg_proxy"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <RadioButton
+                        android:id="@+id/rb_proxy_none"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="None" />
+
+                    <RadioButton
+                        android:id="@+id/rb_proxy_http"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:text="Http" />
+
+                    <RadioButton
+                        android:id="@+id/rb_proxy_socks"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:text="Socks" />
+                </RadioGroup>
+            </LinearLayout>
+
+            <TextView
+                style="@style/FieldLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Proxy address" />
+
+            <EditText
+                android:id="@+id/et_proxy_address"
+                style="@style/FieldValue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="127.0.0.1"
+                android:inputType="textUri" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Proxy port" />
+
+            <EditText
+                android:id="@+id/et_proxy_port"
+                style="@style/FieldValue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="1080"
+                android:inputType="number" />
+
+            <TextView
+                style="@style/FieldLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="DNS" />
+
+            <EditText
+                android:id="@+id/et_dns"
+                style="@style/FieldValue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="e.g. 1.1.1.1"
+                android:inputType="textUri" />
+
+            <CheckBox
+                android:id="@+id/cb_auto_reconnect"
+                style="@style/DenseCheck"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Auto-reconnect" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

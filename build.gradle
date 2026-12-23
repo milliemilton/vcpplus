@@ -1,0 +1,35 @@
+// Top-level build file for OpenTunnel.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.7.3'
+    }
+}
+
+allprojects {
+    repositories {
+        // Local repo vendoring io.github.tim06:vpnprotocols-base:3.0.4 with the duplicate
+        // com/tim/basevpn/BuildConfig.class stripped from classes.jar (it clashes with
+        // basevpnprotocols-1.1.x used by the OpenVPN/IKEv2 1.1.3 engines). Checked before
+        // mavenCentral so the patched artifact wins.
+        maven { url "${rootDir}/local-repo" }
+        google()
+        mavenCentral()
+        flatDir {
+            dirs "${rootDir}/app/libs"
+        }
+    }
+}
+
+ext {
+    compileSdkVersion = 35
+    targetSdkVersion = 35
+    minSdkVersion = 24
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

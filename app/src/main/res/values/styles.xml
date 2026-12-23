@@ -1,0 +1,424 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ============================================================
+         Palette themes
+         Theme.OpenTunnel        = Dark (0.5.1 cool slate, default XML theme)
+         Theme.OpenTunnel.Gray   = Gray (classic 0.5.0 matte VCP palette)
+         Theme.OpenTunnel.Light  = Light
+         Theme.OpenTunnel.Amoled = AMOLED pitch black
+         ============================================================ -->
+
+    <style name="Theme.OpenTunnel" parent="Theme.AppCompat.NoActionBar">
+        <item name="ot_bg">@color/bg</item>
+        <item name="ot_bg_dark">@color/bg_dark</item>
+        <item name="ot_surface">@color/surface</item>
+        <item name="ot_surface_pressed">@color/surface_pressed</item>
+        <item name="ot_card">@color/card</item>
+        <item name="ot_card_pressed">@color/card_pressed</item>
+        <item name="ot_outline">@color/outline</item>
+        <item name="ot_outline_dim">@color/outline_dim</item>
+        <item name="ot_outline_strong">@color/outline_strong</item>
+        <item name="ot_accent">@color/accent</item>
+        <item name="ot_accent_dim">@color/accent_dim</item>
+        <item name="ot_on_accent">@color/on_accent</item>
+        <item name="ot_fab">@color/fab</item>
+        <item name="ot_fab_pressed">@color/fab_pressed</item>
+        <item name="ot_star">@color/star</item>
+        <item name="ot_text_primary">@color/text_primary</item>
+        <item name="ot_text_secondary">@color/text_secondary</item>
+        <item name="ot_text_hint">@color/text_hint</item>
+        <item name="ot_divider">@color/divider</item>
+        <item name="ot_grid">@color/grid</item>
+        <item name="ot_graph_bg">@color/graph_bg</item>
+        <item name="ot_switch_track_off">@color/switch_track_off</item>
+        <item name="ot_log_bg">@color/log_bg</item>
+        <item name="ot_drawer_bg">#1B1F24</item>
+        <item name="android:windowBackground">?attr/ot_bg</item>
+        <item name="android:colorBackground">?attr/ot_bg</item>
+        <item name="android:textColorPrimary">?attr/ot_text_primary</item>
+        <item name="android:textColorSecondary">?attr/ot_text_secondary</item>
+        <item name="android:textColorHint">?attr/ot_text_hint</item>
+        <item name="colorAccent">?attr/ot_accent</item>
+        <item name="colorPrimary">?attr/ot_bg</item>
+        <item name="colorPrimaryDark">?attr/ot_bg_dark</item>
+        <item name="colorControlNormal">?attr/ot_text_secondary</item>
+        <item name="colorControlActivated">?attr/ot_accent</item>
+        <item name="colorControlHighlight">#3376C7C0</item>
+        <item name="android:statusBarColor">?attr/ot_bg_dark</item>
+        <item name="android:navigationBarColor">?attr/ot_bg_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="alertDialogTheme">@style/Theme.OpenTunnel.Dialog</item>
+    </style>
+
+    <!-- Gray (classic 0.5.0 matte VCP gray: #262626 / #3B3B3B / #76C7C0) -->
+    <style name="Theme.OpenTunnel.Gray" parent="Theme.OpenTunnel">
+        <item name="ot_bg">#262626</item>
+        <item name="ot_bg_dark">#303030</item>
+        <item name="ot_surface">#3B3B3B</item>
+        <item name="ot_surface_pressed">#474747</item>
+        <item name="ot_card">#3B3B3B</item>
+        <item name="ot_card_pressed">#474747</item>
+        <item name="ot_outline">#4D4D4D</item>
+        <item name="ot_outline_dim">#424242</item>
+        <item name="ot_outline_strong">#6E6E6E</item>
+        <item name="ot_accent">#76C7C0</item>
+        <item name="ot_accent_dim">#63B0A9</item>
+        <item name="ot_on_accent">#10302E</item>
+        <item name="ot_fab">#76C7C0</item>
+        <item name="ot_fab_pressed">#5FB3AC</item>
+        <item name="ot_star">#FFD54F</item>
+        <item name="ot_text_primary">#F2F2F2</item>
+        <item name="ot_text_secondary">#C7C7C7</item>
+        <item name="ot_text_hint">#9A9A9A</item>
+        <item name="ot_divider">#3A3A3A</item>
+        <item name="ot_grid">#3F3F3F</item>
+        <item name="ot_graph_bg">#2B2B2B</item>
+        <item name="ot_switch_track_off">#5A5A5A</item>
+        <item name="ot_log_bg">#1E1E1E</item>
+        <item name="ot_drawer_bg">#2F2F2F</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="alertDialogTheme">@style/Theme.OpenTunnel.Dialog.Gray</item>
+    </style>
+
+    <!-- Light -->
+    <style name="Theme.OpenTunnel.Light" parent="Theme.OpenTunnel">
+        <item name="ot_bg">#F5F6F8</item>
+        <item name="ot_bg_dark">#FFFFFF</item>
+        <item name="ot_surface">#FFFFFF</item>
+        <item name="ot_surface_pressed">#E8ECF2</item>
+        <item name="ot_card">#FFFFFF</item>
+        <item name="ot_card_pressed">#EEF1F6</item>
+        <item name="ot_outline">#D0D5DC</item>
+        <item name="ot_outline_dim">#E1E5EB</item>
+        <item name="ot_outline_strong">#9AA3B0</item>
+        <item name="ot_accent">#1A5E8F</item>
+        <item name="ot_accent_dim">#154C75</item>
+        <item name="ot_on_accent">#FFFFFF</item>
+        <item name="ot_fab">#1A5E8F</item>
+        <item name="ot_fab_pressed">#154C75</item>
+        <item name="ot_star">#D99A00</item>
+        <item name="ot_text_primary">#1A1D22</item>
+        <item name="ot_text_secondary">#5A6270</item>
+        <item name="ot_text_hint">#7A8290</item>
+        <item name="ot_divider">#E1E5EB</item>
+        <item name="ot_grid">#D9DEE5</item>
+        <item name="ot_graph_bg">#FFFFFF</item>
+        <item name="ot_switch_track_off">#B8BFC9</item>
+        <item name="ot_log_bg">#FFFFFF</item>
+        <item name="ot_drawer_bg">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="alertDialogTheme">@style/Theme.OpenTunnel.Dialog.Light</item>
+    </style>
+
+    <!-- AMOLED (true black) -->
+    <style name="Theme.OpenTunnel.Amoled" parent="Theme.OpenTunnel">
+        <item name="ot_bg">#000000</item>
+        <item name="ot_bg_dark">#000000</item>
+        <item name="ot_surface">#0A0C0F</item>
+        <item name="ot_surface_pressed">#14181E</item>
+        <item name="ot_card">#0A0C0F</item>
+        <item name="ot_card_pressed">#14181E</item>
+        <item name="ot_outline">#252A32</item>
+        <item name="ot_outline_dim">#1A1E24</item>
+        <item name="ot_outline_strong">#5A626E</item>
+        <item name="ot_accent">#A8C7FA</item>
+        <item name="ot_accent_dim">#8AB4F8</item>
+        <item name="ot_on_accent">#062E6F</item>
+        <item name="ot_fab">#1A5E8F</item>
+        <item name="ot_fab_pressed">#154C75</item>
+        <item name="ot_star">#FFD54F</item>
+        <item name="ot_text_primary">#F1F3F5</item>
+        <item name="ot_text_secondary">#B4BAC4</item>
+        <item name="ot_text_hint">#858C97</item>
+        <item name="ot_divider">#1A1E24</item>
+        <item name="ot_grid">#252A32</item>
+        <item name="ot_graph_bg">#0A0C0F</item>
+        <item name="ot_switch_track_off">#3A4049</item>
+        <item name="ot_log_bg">#000000</item>
+        <item name="ot_drawer_bg">#0B0D10</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="alertDialogTheme">@style/Theme.OpenTunnel.Dialog.Amoled</item>
+    </style>
+
+    <!-- ============================================================
+         Dialog themes (must define the ot_* palette attrs too because
+         custom dialog views are inflated in the dialog's context)
+         ============================================================ -->
+
+    <style name="Theme.OpenTunnel.Dialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="ot_bg">@color/bg</item>
+        <item name="ot_bg_dark">@color/bg_dark</item>
+        <item name="ot_surface">@color/surface</item>
+        <item name="ot_surface_pressed">@color/surface_pressed</item>
+        <item name="ot_card">@color/card</item>
+        <item name="ot_card_pressed">@color/card_pressed</item>
+        <item name="ot_outline">@color/outline</item>
+        <item name="ot_outline_dim">@color/outline_dim</item>
+        <item name="ot_outline_strong">@color/outline_strong</item>
+        <item name="ot_accent">@color/accent</item>
+        <item name="ot_accent_dim">@color/accent_dim</item>
+        <item name="ot_on_accent">@color/on_accent</item>
+        <item name="ot_fab">@color/fab</item>
+        <item name="ot_fab_pressed">@color/fab_pressed</item>
+        <item name="ot_star">@color/star</item>
+        <item name="ot_text_primary">@color/text_primary</item>
+        <item name="ot_text_secondary">@color/text_secondary</item>
+        <item name="ot_text_hint">@color/text_hint</item>
+        <item name="ot_divider">@color/divider</item>
+        <item name="ot_grid">@color/grid</item>
+        <item name="ot_graph_bg">@color/graph_bg</item>
+        <item name="ot_switch_track_off">@color/switch_track_off</item>
+        <item name="ot_log_bg">@color/log_bg</item>
+        <item name="ot_drawer_bg">#1B1F24</item>
+        <item name="android:windowBackground">?attr/ot_card</item>
+        <item name="colorAccent">?attr/ot_accent</item>
+        <item name="android:textColorPrimary">?attr/ot_text_primary</item>
+        <item name="android:textColorSecondary">?attr/ot_text_secondary</item>
+        <item name="android:background">?attr/ot_card</item>
+    </style>
+
+    <style name="Theme.OpenTunnel.Dialog.Gray" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="ot_bg">#262626</item>
+        <item name="ot_bg_dark">#303030</item>
+        <item name="ot_surface">#3B3B3B</item>
+        <item name="ot_surface_pressed">#474747</item>
+        <item name="ot_card">#3B3B3B</item>
+        <item name="ot_card_pressed">#474747</item>
+        <item name="ot_outline">#4D4D4D</item>
+        <item name="ot_outline_dim">#424242</item>
+        <item name="ot_outline_strong">#6E6E6E</item>
+        <item name="ot_accent">#76C7C0</item>
+        <item name="ot_accent_dim">#63B0A9</item>
+        <item name="ot_on_accent">#10302E</item>
+        <item name="ot_fab">#76C7C0</item>
+        <item name="ot_fab_pressed">#5FB3AC</item>
+        <item name="ot_star">#FFD54F</item>
+        <item name="ot_text_primary">#F2F2F2</item>
+        <item name="ot_text_secondary">#C7C7C7</item>
+        <item name="ot_text_hint">#9A9A9A</item>
+        <item name="ot_divider">#3A3A3A</item>
+        <item name="ot_grid">#3F3F3F</item>
+        <item name="ot_graph_bg">#2B2B2B</item>
+        <item name="ot_switch_track_off">#5A5A5A</item>
+        <item name="ot_log_bg">#1E1E1E</item>
+        <item name="ot_drawer_bg">#2F2F2F</item>
+        <item name="android:windowBackground">?attr/ot_card</item>
+        <item name="colorAccent">?attr/ot_accent</item>
+        <item name="android:textColorPrimary">?attr/ot_text_primary</item>
+        <item name="android:textColorSecondary">?attr/ot_text_secondary</item>
+        <item name="android:background">?attr/ot_card</item>
+    </style>
+
+    <style name="Theme.OpenTunnel.Dialog.Light" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="ot_bg">#F5F6F8</item>
+        <item name="ot_bg_dark">#FFFFFF</item>
+        <item name="ot_surface">#FFFFFF</item>
+        <item name="ot_surface_pressed">#E8ECF2</item>
+        <item name="ot_card">#FFFFFF</item>
+        <item name="ot_card_pressed">#EEF1F6</item>
+        <item name="ot_outline">#D0D5DC</item>
+        <item name="ot_outline_dim">#E1E5EB</item>
+        <item name="ot_outline_strong">#9AA3B0</item>
+        <item name="ot_accent">#1A5E8F</item>
+        <item name="ot_accent_dim">#154C75</item>
+        <item name="ot_on_accent">#FFFFFF</item>
+        <item name="ot_fab">#1A5E8F</item>
+        <item name="ot_fab_pressed">#154C75</item>
+        <item name="ot_star">#D99A00</item>
+        <item name="ot_text_primary">#1A1D22</item>
+        <item name="ot_text_secondary">#5A6270</item>
+        <item name="ot_text_hint">#7A8290</item>
+        <item name="ot_divider">#E1E5EB</item>
+        <item name="ot_grid">#D9DEE5</item>
+        <item name="ot_graph_bg">#FFFFFF</item>
+        <item name="ot_switch_track_off">#B8BFC9</item>
+        <item name="ot_log_bg">#FFFFFF</item>
+        <item name="ot_drawer_bg">#FFFFFF</item>
+        <item name="android:windowBackground">?attr/ot_card</item>
+        <item name="colorAccent">?attr/ot_accent</item>
+        <item name="android:textColorPrimary">?attr/ot_text_primary</item>
+        <item name="android:textColorSecondary">?attr/ot_text_secondary</item>
+        <item name="android:background">?attr/ot_card</item>
+    </style>
+
+    <style name="Theme.OpenTunnel.Dialog.Amoled" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="ot_bg">#000000</item>
+        <item name="ot_bg_dark">#000000</item>
+        <item name="ot_surface">#0A0C0F</item>
+        <item name="ot_surface_pressed">#14181E</item>
+        <item name="ot_card">#0A0C0F</item>
+        <item name="ot_card_pressed">#14181E</item>
+        <item name="ot_outline">#252A32</item>
+        <item name="ot_outline_dim">#1A1E24</item>
+        <item name="ot_outline_strong">#5A626E</item>
+        <item name="ot_accent">#A8C7FA</item>
+        <item name="ot_accent_dim">#8AB4F8</item>
+        <item name="ot_on_accent">#062E6F</item>
+        <item name="ot_fab">#1A5E8F</item>
+        <item name="ot_fab_pressed">#154C75</item>
+        <item name="ot_star">#FFD54F</item>
+        <item name="ot_text_primary">#F1F3F5</item>
+        <item name="ot_text_secondary">#B4BAC4</item>
+        <item name="ot_text_hint">#858C97</item>
+        <item name="ot_divider">#1A1E24</item>
+        <item name="ot_grid">#252A32</item>
+        <item name="ot_graph_bg">#0A0C0F</item>
+        <item name="ot_switch_track_off">#3A4049</item>
+        <item name="ot_log_bg">#000000</item>
+        <item name="ot_drawer_bg">#0B0D10</item>
+        <item name="android:windowBackground">?attr/ot_card</item>
+        <item name="colorAccent">?attr/ot_accent</item>
+        <item name="android:textColorPrimary">?attr/ot_text_primary</item>
+        <item name="android:textColorSecondary">?attr/ot_text_secondary</item>
+        <item name="android:background">?attr/ot_card</item>
+    </style>
+
+    <!-- ============================================================
+         Widget styles
+         ============================================================ -->
+
+    <style name="AddProfileRadio">
+        <item name="android:textColor">?attr/ot_text_primary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:buttonTint">?attr/ot_accent</item>
+        <item name="android:paddingTop">13dp</item>
+        <item name="android:paddingBottom">13dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+
+    <style name="DrawerItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">50dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:textColor">?attr/ot_text_primary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- 0.5.4 outlined pill drawer: thin-stroke pill rows with left icon, section labels and dividers -->
+    <style name="DrawerPill">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:background">@drawable/bg_drawer_pill</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="DrawerPillIcon">
+        <item name="android:layout_width">22dp</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:tint">?attr/ot_text_primary</item>
+    </style>
+
+    <style name="DrawerPillLabel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">?attr/ot_text_primary</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
+    <style name="DrawerSectionLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:textColor">?attr/ot_text_primary</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+
+    <style name="DrawerSectionDivider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1dp</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:background">?attr/ot_outline</item>
+    </style>
+
+    <style name="FieldLabel">
+        <item name="android:textColor">?attr/ot_text_hint</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:layout_marginTop">8dp</item>
+    </style>
+
+    <style name="FieldValue">
+        <item name="android:textColor">?attr/ot_text_primary</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:background">@drawable/edit_underline</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">5dp</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="FilterLabel">
+        <item name="android:textColor">?attr/ot_text_hint</item>
+        <item name="android:textSize">10sp</item>
+    </style>
+
+    <style name="FilterValue">
+        <item name="android:textColor">?attr/ot_text_primary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="DenseCheck">
+        <item name="android:textColor">?attr/ot_text_primary</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:buttonTint">?attr/ot_accent</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+    </style>
+
+    <style name="DenseRadio">
+        <item name="android:textColor">?attr/ot_text_primary</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:buttonTint">?attr/ot_accent</item>
+        <item name="android:paddingTop">5dp</item>
+        <item name="android:paddingBottom">5dp</item>
+    </style>
+
+    <style name="FlatButton">
+        <item name="android:textColor">?attr/ot_text_secondary</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:background">@drawable/bg_button_flat</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+    </style>
+
+    <style name="FlatButtonAccent">
+        <item name="android:textColor">?attr/ot_accent</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:background">@drawable/bg_button_flat</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:paddingTop">10dp</item>
+        <item name="android:paddingBottom">10dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+    </style>
+
+</resources>

@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.OpenTunnel">
+
+        <!-- Main activity: launched by the four launcher aliases below, plus deep/internal,
+             Quick Settings tile and widget intents. It no longer carries MAIN/LAUNCHER itself. -->
+        <activity
+            android:name=".ui.ProfileListActivity"
+            android:exported="true"
+            android:launchMode="singleTop" />
+
+        <!-- Selectable launcher icons (all white-background adaptive round icons).
+             Exactly ONE alias is enabled at any time; AppIconManager enables the chosen alias
+             first and only then disables the other three. Default = Shield + (LauncherShield). -->
+        <activity-alias
+            android:name=".LauncherShield"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_shield"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_shield_round"
+            android:targetActivity=".ui.ProfileListActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherTunnel"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_tunnel"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_tunnel_round"
+            android:targetActivity=".ui.ProfileListActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherLock"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_lock"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_lock_round"
+            android:targetActivity=".ui.ProfileListActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherRouting"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_routing"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_routing_round"
+            android:targetActivity=".ui.ProfileListActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name=".ui.AddProfileActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.ProfileDetailActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.ProfileEditorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Translucent trampoline for the Quick Settings tile and home-screen widget -->
+        <activity
+            android:name=".ui.TileConnectActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Merged from io.github.tim06:ikev2 1.1.3. The app starts CharonVpnService
+             directly (never this control activity), so keep it out of reach of other apps. -->
+        <activity
+            android:name="org.strongswan.android.ui.VpnProfileControlActivity"
+            android:exported="false"
+            tools:replace="android:exported" />
+
+        <service
+            android:name=".service.XrayVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="VPN tunnel (Xray core)" />
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <!-- OpenVPN 2.7 (patched: Tunnelblick XOR scramble + real auth-user-pass) via libopenvpn-xor.so -->
+        <service
+            android:name=".service.OpenVpnXorVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="VPN tunnel (OpenVPN 2 / XOR)" />
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <!-- OpenConnect (libopenconnect.so + libstoken.so JNI) -->
+        <service
+            android:name=".service.OpenConnectVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="VPN tunnel (OpenConnect)" />
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <!-- Proxy mode: local SOCKS5/HTTP listeners without VpnService/TUN (Xray core) -->
+        <service
+            android:name=".service.XrayProxyService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local SOCKS5/HTTP proxy (Xray core)" />
+        </service>
+
+        <!-- Quick Settings tile -->
+        <service
+            android:name=".service.VpnQuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="VPN Client Pro+"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
+
+        <!-- Home-screen widget -->
+        <receiver
+            android:name=".ui.widget.VpnWidgetProvider"
+            android:exported="true"
+            android:label="VPN Client Pro+">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.opentunnel.app.action.WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vpn_widget_info" />
+        </receiver>
+
+        <!-- IKEv2 / strongSwan (io.github.tim06:ikev2 1.1.3). The library service has NO
+             foregroundServiceType, which makes startForeground() throw
+             MissingForegroundServiceTypeException on Android 14+ (targetSdk 35). Declare
+             specialUse (our app already holds FOREGROUND_SERVICE_SPECIAL_USE). -->
+        <service
+            android:name="org.strongswan.android.logic.CharonVpnService"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="VPN tunnel (IKEv2 / strongSwan)" />
+        </service>
+
+        <!-- SSTP (io.github.tim06:vpnprotocols-sstp 3.0.4) ships foregroundServiceType
+             systemExempted, which a normal app cannot start on Android 14+ (signature/
+             privileged exemption). Override to specialUse, which works on this device. -->
+        <service
+            android:name="com.tim.vpnprotocols.sstp.service.SstpVpnService"
+            android:foregroundServiceType="specialUse"
+            tools:replace="android:foregroundServiceType">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="VPN tunnel (SSTP)" />
+        </service>
+
+    </application>
+
+</manifest>

@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/add_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/ot_bg"
+    android:orientation="vertical">
+
+    <!-- Top bar: title on the left, close (X) on the right -->
+    <LinearLayout
+        android:id="@+id/add_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="?attr/ot_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="6dp">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="New profile"
+            android:textColor="?attr/ot_text_primary"
+            android:textSize="21sp" />
+
+        <ImageButton
+            android:id="@+id/btn_close"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Close"
+            android:src="@drawable/ic_close"
+            android:tint="?attr/ot_text_primary" />
+    </LinearLayout>
+
+    <!-- Main panel: group dropdown + protocol radio list -->
+    <LinearLayout
+        android:id="@+id/add_panel"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/bg_panel"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/group_dropdown"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_outline_box"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="14dp">
+
+            <TextView
+                android:id="@+id/tv_group_label"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="VPN group (optional)"
+                android:textColor="?attr/ot_text_secondary"
+                android:textSize="15sp" />
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:contentDescription="Choose group"
+                android:src="@drawable/ic_chevron_down_small" />
+        </LinearLayout>
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <RadioGroup
+                android:id="@+id/type_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="12dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="16dp">
+
+                <RadioButton
+                    android:id="@+id/type_openvpn"
+                    style="@style/AddProfileRadio"
+                    android:text="OpenVPN profile" />
+                <RadioButton
+                    android:id="@+id/type_wireguard"
+                    style="@style/AddProfileRadio"
+                    android:text="WireGuard profile" />
+                <RadioButton
+                    android:id="@+id/type_amneziawg"
+                    style="@style/AddProfileRadio"
+                    android:text="AmneziaWG profile" />
+                <RadioButton
+                    android:id="@+id/type_xray"
+                    style="@style/AddProfileRadio"
+                    android:text="Xray / V2Ray profile" />
+                <RadioButton
+                    android:id="@+id/type_shadowsocks"
+                    style="@style/AddProfileRadio"
+                    android:text="Shadowsocks profile" />
+                <RadioButton
+                    android:id="@+id/type_openconnect"
+                    style="@style/AddProfileRadio"
+                    android:text="OpenConnect profile" />
+                <RadioButton
+                    android:id="@+id/type_ikev2"
+                    style="@style/AddProfileRadio"
+                    android:text="IKEv2 profile" />
+                <RadioButton
+                    android:id="@+id/type_sstp"
+                    style="@style/AddProfileRadio"
+                    android:text="SSTP profile" />
+                <RadioButton
+                    android:id="@+id/type_ssh"
+                    style="@style/AddProfileRadio"
+                    android:text="SSH profile" />
+                <RadioButton
+                    android:id="@+id/type_copy"
+                    style="@style/AddProfileRadio"
+                    android:text="Copy VPN profile" />
+            </RadioGroup>
+        </ScrollView>
+    </LinearLayout>
+
+    <!-- Bottom action bar: dark surface with the pill Next button on the right -->
+    <LinearLayout
+        android:id="@+id/add_bottom_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_panel"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            android:id="@+id/btn_next"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="96dp"
+            android:paddingStart="28dp"
+            android:paddingTop="11dp"
+            android:paddingEnd="28dp"
+            android:paddingBottom="11dp"
+            android:text="Next"
+            android:textColor="?attr/ot_on_accent"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

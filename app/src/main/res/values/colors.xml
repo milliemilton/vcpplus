@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cool deep dark slate palette (0.5.1) -->
+    <color name="bg">#121417</color>
+    <color name="bg_dark">#16191D</color>
+    <color name="surface">#1A1D22</color>
+    <color name="surface_pressed">#242830</color>
+    <color name="card">#1A1D22</color>
+    <color name="card_pressed">#242830</color>
+    <color name="outline">#3C4148</color>
+    <color name="outline_dim">#2B3036</color>
+    <color name="outline_strong">#6E757F</color>
+    <color name="accent">#A8C7FA</color>
+    <color name="accent_dim">#8AB4F8</color>
+    <color name="on_accent">#062E6F</color>
+    <color name="fab">#1A5E8F</color>
+    <color name="fab_pressed">#154C75</color>
+    <color name="star">#FFD54F</color>
+    <color name="text_primary">#E8EAED</color>
+    <color name="text_secondary">#B0B6BF</color>
+    <color name="text_hint">#8C929B</color>
+    <color name="divider">#262B31</color>
+    <color name="grid">#2B3036</color>
+    <color name="graph_bg">#16191D</color>
+    <color name="switch_track_off">#5A6068</color>
+    <color name="log_bg">#0E1013</color>
+    <!-- 0.5.4 outlined pill drawer -->
+    <color name="drawer_bg">#1B1F24</color>
+    <color name="drawer_ripple">#33A8C7FA</color>
+</resources>

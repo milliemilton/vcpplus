@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Theme palette attributes (resolved per active theme: Light / Gray / Dark / AMOLED) -->
+    <attr name="ot_bg" format="color" />
+    <attr name="ot_bg_dark" format="color" />
+    <attr name="ot_drawer_bg" format="color" />
+    <attr name="ot_surface" format="color" />
+    <attr name="ot_surface_pressed" format="color" />
+    <attr name="ot_card" format="color" />
+    <attr name="ot_card_pressed" format="color" />
+    <attr name="ot_outline" format="color" />
+    <attr name="ot_outline_dim" format="color" />
+    <attr name="ot_outline_strong" format="color" />
+    <attr name="ot_accent" format="color" />
+    <attr name="ot_accent_dim" format="color" />
+    <attr name="ot_on_accent" format="color" />
+    <attr name="ot_fab" format="color" />
+    <attr name="ot_fab_pressed" format="color" />
+    <attr name="ot_star" format="color" />
+    <attr name="ot_text_primary" format="color" />
+    <attr name="ot_text_secondary" format="color" />
+    <attr name="ot_text_hint" format="color" />
+    <attr name="ot_divider" format="color" />
+    <attr name="ot_grid" format="color" />
+    <attr name="ot_graph_bg" format="color" />
+    <attr name="ot_switch_track_off" format="color" />
+    <attr name="ot_log_bg" format="color" />
+</resources>
