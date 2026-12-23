@@ -32,49 +32,50 @@ public class XrayAdvancedTest {
     }
 
     @Test
-    public void h2NetworkEmitsH2Settings() throws Exception {
+    public void h2NetworkEmitsXhttpSettings() throws Exception {
+        // h2 transport was removed from Xray-core; it is emitted as xhttp.
         Profile p = vlessTls();
         p.network = "h2";
         p.wsPath = "/h2path";
         p.wsHost = "h2.example.com";
         JSONObject root = new JSONObject(XrayConfigBuilder.build(p));
         JSONObject stream = root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings");
-        assertEquals("h2", stream.getString("network"));
-        JSONObject h2 = stream.getJSONObject("h2Settings");
-        assertEquals("/h2path", h2.getString("path"));
-        JSONArray hosts = h2.getJSONArray("host");
-        assertTrue(hosts.length() >= 1);
-        assertEquals("h2.example.com", hosts.getString(0));
+        assertEquals("xhttp", stream.getString("network"));
+        assertFalse(stream.has("h2Settings"));
+        JSONObject xhttp = stream.getJSONObject("xhttpSettings");
+        assertEquals("/h2path", xhttp.getString("path"));
+        assertEquals("h2.example.com", xhttp.getString("host"));
     }
 
     @Test
-    public void muxEmitsEnabledAndClampedConcurrency() throws Exception {
+    public void multiplexEmitsClampedMaxInnerConns() throws Exception {
         Profile p = vlessTls();
         assertFalse(new JSONObject(XrayConfigBuilder.build(p)).getJSONArray("outbounds")
-                .getJSONObject(0).getJSONObject("settings").has("mux"));
+                .getJSONObject(0).getJSONObject("settings").has("multiplex"));
 
         p.xrayMux = true;
         p.xrayMuxConcurrency = "16";
         JSONObject root = new JSONObject(XrayConfigBuilder.build(p));
-        JSONObject mux = root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").getJSONObject("mux");
-        assertTrue(mux.getBoolean("enabled"));
-        assertEquals(16, mux.getInt("concurrency"));
+        JSONObject mux = root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").getJSONObject("multiplex");
+        assertEquals(16, mux.getInt("maxInnerConns"));
+        assertEquals(16, mux.getInt("xudpMaxInnerConns"));
+        assertFalse(root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").has("mux"));
 
         p.xrayMuxConcurrency = "99";
         root = new JSONObject(XrayConfigBuilder.build(p));
         assertEquals(16, root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
-                .getJSONObject("mux").getInt("concurrency"));
+                .getJSONObject("multiplex").getInt("maxInnerConns"));
 
         p.xrayMuxConcurrency = "0";
         root = new JSONObject(XrayConfigBuilder.build(p));
         assertEquals(1, root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
-                .getJSONObject("mux").getInt("concurrency"));
+                .getJSONObject("multiplex").getInt("maxInnerConns"));
 
         // VLESS with xtls-rprx-vision flow cannot be multiplexed
         p.flow = "xtls-rprx-vision";
         p.xrayMuxConcurrency = "8";
         root = new JSONObject(XrayConfigBuilder.build(p));
-        assertFalse(root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").has("mux"));
+        assertFalse(root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings").has("multiplex"));
     }
 
     @Test
@@ -126,7 +127,7 @@ public class XrayAdvancedTest {
     }
 
     @Test
-    public void shadowsocksSupportsMuxAndFragment() throws Exception {
+    public void shadowsocksFragmentAndNoMultiplex() throws Exception {
         Profile p = new Profile();
         p.protocol = Profile.Protocol.SHADOWSOCKS;
         p.server = "ss.example.com";
@@ -140,7 +141,10 @@ public class XrayAdvancedTest {
         JSONArray outbounds = root.getJSONArray("outbounds");
         JSONObject ss = outbounds.getJSONObject(0);
         assertEquals("shadowsocks", ss.getString("protocol"));
-        assertEquals(4, ss.getJSONObject("settings").getJSONObject("mux").getInt("concurrency"));
+        // SS no longer multiplexes in Xray-core v26.12.22: no mux/multiplex emitted.
+        assertFalse(ss.getJSONObject("settings").has("mux"));
+        assertFalse(ss.getJSONObject("settings").has("multiplex"));
+        assertFalse(ss.getJSONObject("settings").has("servers"));
         assertEquals("fragment-out", ss.getJSONObject("streamSettings").getJSONObject("sockopt").getString("dialerProxy"));
         boolean hasFragment = false;
         for (int i = 0; i < outbounds.length(); i++) {

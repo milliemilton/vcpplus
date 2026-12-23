@@ -1277,7 +1277,7 @@ public class ProfileListActivity extends AppCompatActivity implements VpnManager
         rgMode.addView(rbProxy);
         rgMode.check(settings.isProxyMode() ? rbProxy.getId() : rbVpn.getId());
         box.addView(rgMode);
-        box.addView(note("Proxy mode is live for Xray/V2Ray, Shadowsocks, WireGuard and SSH profiles (SOCKS5 + HTTP on localhost, no VpnService/TUN). WireGuard uses Xray-core's built-in wireguard outbound. AmneziaWG (no AWG obfuscation in that outbound), OpenVPN, IKEv2, SSTP stay disconnected in Proxy mode."));
+        box.addView(note("Proxy mode is live for every protocol (SOCKS5 + HTTP on 127.0.0.1, no VpnService/TUN, no VPN consent). Xray/V2Ray, Shadowsocks, WireGuard and SSH use their native proxy paths; OpenVPN, OpenConnect, IKEv2, SSTP and AmneziaWG run through a local socks2tun bridge (always 127.0.0.1 only, even if the localhost-only option below is off)."));
 
         // ---- Proxy ports ----
         LinearLayout portRow = new LinearLayout(this);
@@ -1632,18 +1632,22 @@ public class ProfileListActivity extends AppCompatActivity implements VpnManager
                 + "Live engines (all 9 protocols):\n"
                 + "• Xray/V2Ray — VLESS, VMess, Trojan, Shadowsocks, XHTTP (bundled Xray/libv2ray core)\n"
                 + "• Shadowsocks — dedicated profile type on the live Xray core (AES-GCM/ChaCha20 + 2022 ciphers)\n"
-                + "• AmneziaWG — AmneziaWG Go backend, arm64-v8a (libawg-go.so: Jc/Jmin/Jmax/S1/S2/H1–H4)\n"
+                + "• AmneziaWG — AmneziaWG Go backend, arm64-v8a (libawg-go.so: Jc/Jmin/Jmax/S1/S2/H1–H4); Proxy mode via native awgTurnOn + socks2tun bridge\n"
                 + "• WireGuard — wg-go (com.wireguard.android:tunnel 1.0.20260102); Proxy mode via Xray-core's built-in wireguard outbound\n"
-                + "• OpenVPN — OpenVPN 2.7 bundle (libopenvpn-xor.so: XOR scramble + real auth-user-pass + obfs3/obfs4 via libobfs4proxy.so)\n"
-                + "• OpenConnect — libopenconnect.so + libstoken.so JNI (AnyConnect SSL-VPN)\n"
-                + "• IKEv2 — strongSwan (Charon, io.github.tim06:ikev2 1.1.3)\n"
-                + "• SSTP — io.github.tim06:vpnprotocols-sstp 3.0.4 (pure Kotlin)\n"
+                + "• OpenVPN — OpenVPN 2.7 bundle (libopenvpn-xor.so: XOR scramble + real auth-user-pass + obfs3/obfs4 via libobfs4proxy.so); Proxy mode via socks2tun bridge\n"
+                + "• OpenConnect — libopenconnect.so + libstoken.so JNI (AnyConnect SSL-VPN); Proxy mode via socks2tun bridge\n"
+                + "• IKEv2 — strongSwan Charon (vendored 6.2.0); Proxy mode via socks2tun bridge\n"
+                + "• SSTP — io.github.tim06:vpnprotocols-sstp 3.0.4 (pure Kotlin, patched Builder); Proxy mode via socks2tun bridge\n"
                 + "• SSH — com.github.mwiede:jsch 0.2.25 (password / private key, local SOCKS5, VPN or Proxy mode)\n\n"
+                + "0.5.7 fixes:\n"
+                + "• OpenVPN XOR: tunnel-up-but-no-data fixed — default route fallback, route normalisation, DNS fallback, global-point config placement, async PROTECTFD, verb>=4 + PUSH/route/DNS/bytecount logging\n"
+                + "• Xray v26.12.22: flat outbound settings (SS incl. SS2022, VLESS/VMess/Trojan/SOCKS/HTTP), settings.multiplex, h2→xhttp, raw JSON migrated\n"
+                + "• IKEv2: no more silent bounce — bind-first Charon start, stale-state generation guard, 8s grace window, full diagnostics in log/dialog, persisted last-connect log\n\n"
                 + "0.5.5 changes:\n"
                 + "• WireGuard Proxy mode: local SOCKS5/HTTP listeners backed by Xray-core's built-in wireguard outbound (no VpnService/TUN; PSK, IPv4/IPv6, MTU, keepalive, optional Reserved bytes)\n"
                 + "• OpenVPN: host/port in the list, header and connect log now stay synced with the first remote line of the raw .ovpn (including <connection> blocks)\n"
                 + "• IKEv2: :ikev2 process crashes are captured to ikev2_crash.txt and the connect log now includes the crash stack + Android exit reason (REASON_CRASH / REASON_CRASH_NATIVE / REASON_ANR, status/signal, description)\n"
-                + "• AmneziaWG stays in VPN mode (Proxy mode logs the missing AWG obfuscation parameters honestly)\n\n"
+                + "• (0.5.5 note superseded in 0.6.1: AmneziaWG Proxy mode now works via native awgTurnOn + socks2tun)\n\n"
                 + "0.5.4 changes:\n"
                 + "• Left drawer redesigned: deep-slate panel with outlined pill buttons (left icon + label), small section headers and thin dividers\n"
                 + "• OpenVPN XOR diagnostics: PROTECTFD logs protect(fd) result / missing fd; tls-auth & key-direction sizes; scramble method/mask length (no secrets)\n"

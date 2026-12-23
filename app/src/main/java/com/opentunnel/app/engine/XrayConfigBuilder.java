@@ -25,6 +25,14 @@ import java.util.List;
  *     localhostOnly is false) and NO "tun" inbound
  *   - the same proxy/direct/block/dns-out outbounds, optional proxy-chain dialer and routing
  *
+ * Xray-core v26.12.22 shapes: proxy outbounds are FLAT (settings.address/port beside
+ * id/password/method/user/pass) — the nested settings.vnext[] / settings.servers[]
+ * lists are refused by the core. Multiplex is settings.multiplex{maxInnerConns,
+ * xudpMaxInnerConns} for VLESS/VMess only (old settings.mux / outbound mux ignored).
+ * Raw user JSON is migrated to the flat form on adapt. dns.servers is the DNS module
+ * (not an outbound) and stays a list. The h2 transport was removed upstream and is
+ * emitted as xhttp.
+ *
  * Pure Java (org.json only) and unit-testable on the JVM.
  */
 public final class XrayConfigBuilder {
@@ -70,6 +78,7 @@ public final class XrayConfigBuilder {
     private static JSONObject adaptRawConfig(JSONObject root, Profile p, String globalDnsOverride) throws Exception {
         ensureLog(root);
         ensureStats(root);
+        migrateOutboundsToFlat(root);
 
         if (hasGlobalDns(globalDnsOverride)) applyGlobalDnsToRoot(root, globalDnsOverride);
 
@@ -111,6 +120,7 @@ public final class XrayConfigBuilder {
                                                   boolean localhostOnly, String globalDnsOverride) throws Exception {
         ensureLog(root);
         ensureStats(root);
+        migrateOutboundsToFlat(root);
 
         if (hasGlobalDns(globalDnsOverride)) applyGlobalDnsToRoot(root, globalDnsOverride);
 
@@ -124,6 +134,83 @@ public final class XrayConfigBuilder {
             ensureDnsOutAndRule(root, SOCKS_TAG, HTTP_TAG);
         }
         return root;
+    }
+
+    /**
+     * Migrates raw-config outbounds to the Xray-core v26.12.22 flat form:
+     * settings.vnext[0]/servers[0] fields move directly under settings (first entry
+     * wins for multi-entry lists), users[0] fields (id/flow/encryption/alterId/
+     * security) flatten too, settings.mux / outbound-level mux becomes
+     * settings.multiplex for vless/vmess (dropped for other protocols, which no
+     * longer multiplex), and the removed h2 transport becomes xhttp.
+     */
+    static void migrateOutboundsToFlat(JSONObject root) throws Exception {
+        JSONArray outbounds = root.optJSONArray("outbounds");
+        if (outbounds == null) return;
+        for (int i = 0; i < outbounds.length(); i++) {
+            JSONObject out = outbounds.optJSONObject(i);
+            if (out == null) continue;
+            String protocol = out.optString("protocol", "").toLowerCase(java.util.Locale.ROOT);
+            JSONObject settings = out.optJSONObject("settings");
+            if (settings != null) {
+                for (String nestedKey : new String[]{"vnext", "servers"}) {
+                    JSONArray nested = settings.optJSONArray(nestedKey);
+                    if (nested != null && nested.length() > 0) {
+                        JSONObject first = nested.optJSONObject(0);
+                        if (first != null) {
+                            java.util.Iterator<String> keys = first.keys();
+                            while (keys.hasNext()) {
+                                String k = keys.next();
+                                if ("users".equals(k)) continue;
+                                if (!settings.has(k)) settings.put(k, first.opt(k));
+                            }
+                            JSONArray users = first.optJSONArray("users");
+                            if (users != null && users.length() > 0) {
+                                JSONObject user = users.optJSONObject(0);
+                                if (user != null) {
+                                    java.util.Iterator<String> ukeys = user.keys();
+                                    while (ukeys.hasNext()) {
+                                        String k = ukeys.next();
+                                        if (!settings.has(k)) settings.put(k, user.opt(k));
+                                    }
+                                }
+                            }
+                        }
+                        settings.remove(nestedKey);
+                    }
+                }
+                // mux -> multiplex (vless/vmess only)
+                JSONObject mux = settings.optJSONObject("mux");
+                if (mux == null) mux = out.optJSONObject("mux");
+                settings.remove("mux");
+                out.remove("mux");
+                if (mux != null && ("vless".equals(protocol) || "vmess".equals(protocol))
+                        && mux.optBoolean("enabled", true) && !settings.has("multiplex")) {
+                    int concurrency = mux.optInt("concurrency",
+                            mux.optInt("maxInnerConns", 8));
+                    if (concurrency < 1) concurrency = 1;
+                    if (concurrency > 16) concurrency = 16;
+                    JSONObject multiplex = new JSONObject();
+                    multiplex.put("maxInnerConns", concurrency);
+                    multiplex.put("xudpMaxInnerConns", concurrency);
+                    settings.put("multiplex", multiplex);
+                }
+            }
+            JSONObject stream = out.optJSONObject("streamSettings");
+            if (stream != null && "h2".equalsIgnoreCase(stream.optString("network", ""))) {
+                JSONObject h2 = stream.optJSONObject("h2Settings");
+                stream.put("network", "xhttp");
+                stream.remove("h2Settings");
+                if (!stream.has("xhttpSettings")) {
+                    JSONObject xhttp = new JSONObject();
+                    xhttp.put("path", h2 == null ? "/" : h2.optString("path", "/"));
+                    JSONArray hosts = h2 == null ? null : h2.optJSONArray("host");
+                    if (hosts != null && hosts.length() > 0) xhttp.put("host", hosts.optString(0));
+                    xhttp.put("mode", "auto");
+                    stream.put("xhttpSettings", xhttp);
+                }
+            }
+        }
     }
 
     private static void ensureDnsOutAndRule(JSONObject root, String... inboundTags) throws Exception {
@@ -639,11 +726,9 @@ public final class XrayConfigBuilder {
         JSONObject out = new JSONObject();
         out.put("tag", PROXY_TAG);
         out.put("protocol", "socks");
-        JSONObject server = new JSONObject();
-        server.put("address", "127.0.0.1");
-        server.put("port", socksPort);
         JSONObject settings = new JSONObject();
-        settings.put("servers", new JSONArray().put(server));
+        settings.put("address", "127.0.0.1");
+        settings.put("port", socksPort);
         out.put("settings", settings);
         return out;
     }
@@ -665,11 +750,9 @@ public final class XrayConfigBuilder {
             JSONObject dialer = new JSONObject();
             dialer.put("tag", DIALER_TAG);
             dialer.put("protocol", "SOCKS".equalsIgnoreCase(p.proxyMode) ? "socks" : "http");
-            JSONObject server = new JSONObject();
-            server.put("address", p.proxyAddress.trim());
-            server.put("port", parsePort(p.proxyPort));
             JSONObject settings = new JSONObject();
-            settings.put("servers", new JSONArray().put(server));
+            settings.put("address", p.proxyAddress.trim());
+            settings.put("port", parsePort(p.proxyPort));
             dialer.put("settings", settings);
             outbounds.put(dialer);
 
@@ -841,65 +924,50 @@ public final class XrayConfigBuilder {
         if (address.isEmpty()) throw new IllegalArgumentException("Server address is required");
         if (port <= 0) throw new IllegalArgumentException("Port is required");
 
+        // Flat settings (Xray-core v26.12.22 refuses settings.vnext[]/servers[]).
+        settings.put("address", address);
+        settings.put("port", port);
         switch (type) {
             case "vmess": {
                 out.put("protocol", "vmess");
-                JSONObject user = new JSONObject();
-                user.put("id", p.uuid == null ? "" : p.uuid.trim());
-                user.put("alterId", parseInt(p.alterId, 0));
-                user.put("security", "auto");
-                JSONObject vnext = new JSONObject();
-                vnext.put("address", address);
-                vnext.put("port", port);
-                vnext.put("users", new JSONArray().put(user));
-                settings.put("vnext", new JSONArray().put(vnext));
+                settings.put("id", p.uuid == null ? "" : p.uuid.trim());
+                settings.put("alterId", parseInt(p.alterId, 0));
+                settings.put("security", "auto");
                 break;
             }
             case "trojan": {
                 out.put("protocol", "trojan");
-                JSONObject server = new JSONObject();
-                server.put("address", address);
-                server.put("port", port);
-                server.put("password", p.password == null ? "" : p.password);
-                settings.put("servers", new JSONArray().put(server));
+                settings.put("password", p.password == null ? "" : p.password);
                 break;
             }
             case "ss": {
                 out.put("protocol", "shadowsocks");
-                JSONObject server = new JSONObject();
-                server.put("address", address);
-                server.put("port", port);
-                server.put("method", p.method == null || p.method.trim().isEmpty() ? "aes-256-gcm" : p.method.trim());
-                server.put("password", p.password == null ? "" : p.password);
-                settings.put("servers", new JSONArray().put(server));
+                settings.put("method", p.method == null || p.method.trim().isEmpty() ? "aes-256-gcm" : p.method.trim());
+                settings.put("password", p.password == null ? "" : p.password);
                 break;
             }
             case "vless":
             default: {
                 out.put("protocol", "vless");
-                JSONObject user = new JSONObject();
-                user.put("id", p.uuid == null ? "" : p.uuid.trim());
-                user.put("encryption", "none");
-                if (p.flow != null && !p.flow.trim().isEmpty()) user.put("flow", p.flow.trim());
-                JSONObject vnext = new JSONObject();
-                vnext.put("address", address);
-                vnext.put("port", port);
-                vnext.put("users", new JSONArray().put(user));
-                settings.put("vnext", new JSONArray().put(vnext));
+                settings.put("id", p.uuid == null ? "" : p.uuid.trim());
+                settings.put("encryption", "none");
+                if (p.flow != null && !p.flow.trim().isEmpty()) settings.put("flow", p.flow.trim());
                 break;
             }
         }
-        // Optional MUX (Xray mux.enabled + concurrency). VLESS with flow (xtls-rprx-vision)
-        // cannot be multiplexed; skip mux in that case.
+        // Optional multiplex (Xray-core v26.12.22: settings.multiplex, VLESS/VMess
+        // only; old settings.mux is ignored and Trojan/SS/SOCKS/HTTP no longer
+        // multiplex). VLESS with flow (xtls-rprx-vision) cannot be multiplexed.
         boolean flowVision = "vless".equals(type) && p.flow != null && !p.flow.trim().isEmpty();
-        if (p.xrayMux && !flowVision) {
+        boolean multiplexable = "vless".equals(type) || "vmess".equals(type);
+        if (p.xrayMux && multiplexable && !flowVision) {
             int concurrency = parseInt(p.xrayMuxConcurrency, 8);
             if (concurrency < 1) concurrency = 1;
             if (concurrency > 16) concurrency = 16;
-            JSONObject mux = new JSONObject();
-            mux.put("enabled", true);
-            mux.put("concurrency", concurrency);
-            settings.put("mux", mux);
+            JSONObject multiplex = new JSONObject();
+            multiplex.put("maxInnerConns", concurrency);
+            multiplex.put("xudpMaxInnerConns", concurrency);
+            settings.put("multiplex", multiplex);
         }
         out.put("settings", settings);
         out.put("streamSettings", buildStreamSettings(p));
@@ -910,6 +978,8 @@ public final class XrayConfigBuilder {
         JSONObject stream = new JSONObject();
         String network = p.network == null || p.network.trim().isEmpty() ? "tcp" : p.network.trim().toLowerCase();
         if ("raw".equals(network)) network = "tcp";
+        // The h2 (HTTP/2) transport was removed from Xray-core; xhttp is its successor.
+        if ("h2".equals(network) || "http".equals(network)) network = "xhttp";
         String security = p.security == null || p.security.trim().isEmpty() ? "none" : p.security.trim().toLowerCase();
         if ("xtls".equals(security)) security = "tls";
 
@@ -970,10 +1040,12 @@ public final class XrayConfigBuilder {
                 break;
             }
             case "h2": {
-                JSONObject h2 = new JSONObject();
-                h2.put("path", p.wsPath == null || p.wsPath.trim().isEmpty() ? "/" : p.wsPath.trim());
-                h2.put("host", new JSONArray().put(hostHeader));
-                stream.put("h2Settings", h2);
+                // Unreachable (mapped to xhttp above); kept as a safety net.
+                JSONObject xhttp = new JSONObject();
+                xhttp.put("path", p.wsPath == null || p.wsPath.trim().isEmpty() ? "/" : p.wsPath.trim());
+                xhttp.put("host", hostHeader);
+                xhttp.put("mode", "auto");
+                stream.put("xhttpSettings", xhttp);
                 break;
             }
             case "kcp": {

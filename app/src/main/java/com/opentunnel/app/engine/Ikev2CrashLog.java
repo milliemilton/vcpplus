@@ -32,6 +32,7 @@ import java.util.Locale;
 public final class Ikev2CrashLog {
 
     public static final String FILE_NAME = "ikev2_crash.txt";
+    public static final String MAIN_FILE_NAME = "main_crash.txt";
     private static final String IKEV2_PROCESS_SUFFIX = ":ikev2";
     private static final int MAX_FILE_BYTES = 16384;
     private static final int MAX_FORMAT_CHARS = 8192;
@@ -48,11 +49,29 @@ public final class Ikev2CrashLog {
      * process (main / :ikev2 / :sstp) — it does nothing outside :ikev2.
      */
     public static void installIfIkev2Process(Context context) {
+        install(context, true);
+    }
+
+    /**
+     * Installs the crash handler in the main process too (files/main_crash.txt) as
+     * well as ":ikev2" (files/ikev2_crash.txt). A main-process crash during an IKEv2
+     * connect previously vanished with no trace — the click just bounced back to
+     * the main page. Other processes (":sstp") are left alone.
+     */
+    public static void installAll(Context context) {
+        install(context, false);
+    }
+
+    private static void install(Context context, boolean ikev2Only) {
         try {
             if (context == null) return;
             String proc = currentProcessName(context);
-            if (proc == null || !proc.endsWith(IKEV2_PROCESS_SUFFIX)) return;
-            final File crashFile = file(context);
+            boolean isIkev2 = proc != null && proc.endsWith(IKEV2_PROCESS_SUFFIX);
+            boolean isMain = proc != null && !proc.contains(":");
+            if (ikev2Only && !isIkev2) return;
+            if (!ikev2Only && !isIkev2 && !isMain) return;
+            final File crashFile = new File(context.getApplicationContext().getFilesDir(),
+                    isIkev2 ? FILE_NAME : MAIN_FILE_NAME);
             final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
             Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
                 try {
@@ -94,7 +113,7 @@ public final class Ikev2CrashLog {
     /** Formats an uncaught exception (redacted, bounded) for ikev2_crash.txt. */
     public static String formatCrash(Thread thread, Throwable throwable) {
         StringBuilder sb = new StringBuilder();
-        sb.append("=== ikev2 crash ")
+        sb.append("=== crash ")
                 .append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(new Date()))
                 .append(" ===\n");
         sb.append("thread: ").append(thread == null ? "?" : thread.getName()).append('\n');
@@ -110,6 +129,40 @@ public final class Ikev2CrashLog {
             }
         }
         return sb.toString();
+    }
+
+    /** Short redacted stack summary (exception + first frames) for connect logs. */
+    public static String stackSummary(Throwable t) {
+        if (t == null) return "(no exception)";
+        StringBuilder sb = new StringBuilder();
+        sb.append(t.getClass().getName());
+        if (t.getMessage() != null && !t.getMessage().isEmpty()) {
+            sb.append(": ").append(redact(t.getMessage()));
+        }
+        StackTraceElement[] frames = t.getStackTrace();
+        int n = Math.min(frames.length, 6);
+        for (int i = 0; i < n; i++) {
+            sb.append(" | at ").append(frames[i].getClassName())
+                    .append('.').append(frames[i].getMethodName())
+                    .append('(').append(frames[i].getFileName())
+                    .append(':').append(frames[i].getLineNumber()).append(')');
+        }
+        if (t.getCause() != null && t.getCause() != t) {
+            sb.append(" | caused by ").append(t.getCause().getClass().getName());
+            if (t.getCause().getMessage() != null) {
+                sb.append(": ").append(redact(t.getCause().getMessage()));
+            }
+        }
+        return sb.toString();
+    }
+
+    /** Redacted tail of the main-process crash file, or "" when empty/absent. */
+    public static String mainTail(Context context, int maxLines) {
+        try {
+            return tail(new File(context.getApplicationContext().getFilesDir(), MAIN_FILE_NAME), maxLines);
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     /** Redacts common secret markers from a log/stack line. */

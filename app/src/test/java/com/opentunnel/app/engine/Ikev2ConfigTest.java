@@ -16,6 +16,9 @@ public class Ikev2ConfigTest {
         assertEquals("vpn.example.com", Ikev2Config.gatewayFrom("  vpn.example.com:4500 "));
         assertEquals("fd00::1", Ikev2Config.gatewayFrom("[fd00::1]:500"));
         assertEquals("", Ikev2Config.gatewayFrom(null));
+        // Mixed-case hostnames (as some providers hand out) normalise to lowercase:
+        // the gateway doubles as the default remote ID checked against the cert SAN.
+        assertEquals("de2-auto-ikev.example.com", Ikev2Config.gatewayFrom("DE2-Auto-IKEV.Example.COM:500"));
     }
 
     @Test

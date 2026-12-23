@@ -109,7 +109,8 @@ public class ProfileEditorActivity extends AppCompatActivity {
     // IKEv2 advanced
     private View sectionIkev2Adv, panelAdvIkev2;
     private TextView tvAdvIkev2;
-    private EditText etIkev2LocalId, etIkev2RemoteId, etIkev2ExcludedSubnets, etIkev2Mtu; 
+    private EditText etIkev2LocalId, etIkev2RemoteId, etIkev2ExcludedSubnets, etIkev2Mtu;
+    private EditText etIkev2Port, etIkev2IkeProposal, etIkev2EspProposal; 
 
     // SSH advanced
     private TextView tvAdvSsh;
@@ -349,6 +350,9 @@ public class ProfileEditorActivity extends AppCompatActivity {
         etIkev2RemoteId = findViewById(R.id.et_ikev2_remote_id);
         etIkev2ExcludedSubnets = findViewById(R.id.et_ikev2_excluded_subnets);
         etIkev2Mtu = findViewById(R.id.et_ikev2_mtu);
+        etIkev2Port = findViewById(R.id.et_ikev2_port);
+        etIkev2IkeProposal = findViewById(R.id.et_ikev2_ike_proposal);
+        etIkev2EspProposal = findViewById(R.id.et_ikev2_esp_proposal);
 
         tvAdvSsh = findViewById(R.id.tv_adv_ssh);
         panelAdvSsh = findViewById(R.id.panel_adv_ssh);
@@ -568,11 +572,16 @@ public class ProfileEditorActivity extends AppCompatActivity {
         etSsFragmentInterval.setText(s(profile.xrayFragmentInterval).isEmpty() ? "10-20" : profile.xrayFragmentInterval);
 
         // IKEv2 certificate auth + advanced
-        checkRadio(rgIkev2Auth, profile.isIkev2CertMode() ? R.id.rb_ikev2_cert : R.id.rb_ikev2_eap);
+        checkRadio(rgIkev2Auth, "EAP_TLS".equals(com.opentunnel.app.engine.Ikev2Config.normalizeAuthMode(profile.ikev2AuthMode))
+                ? R.id.rb_ikev2_eap_tls
+                : profile.isIkev2CertMode() ? R.id.rb_ikev2_cert : R.id.rb_ikev2_eap);
         etIkev2LocalId.setText(s(profile.ikev2LocalId));
         etIkev2RemoteId.setText(s(profile.ikev2RemoteId));
         etIkev2ExcludedSubnets.setText(s(profile.ikev2ExcludedSubnets));
         etIkev2Mtu.setText(s(profile.ikev2Mtu));
+        etIkev2Port.setText(s(profile.ikev2Port));
+        etIkev2IkeProposal.setText(s(profile.ikev2IkeProposal));
+        etIkev2EspProposal.setText(s(profile.ikev2EspProposal));
         etIkev2Ca.setText(s(profile.ikev2CaCert));
         ikev2ClientCertB64 = s(profile.ikev2ClientCert);
         ikev2ClientCertName = "";
@@ -1201,7 +1210,7 @@ public class ProfileEditorActivity extends AppCompatActivity {
                     : obfsId == R.id.rb_ovpn_obfs_obfs3 ? OpenVpnObfs.MODE_OBFS3
                     : obfsId == R.id.rb_ovpn_obfs_obfs4 ? OpenVpnObfs.MODE_OBFS4
                     : OpenVpnObfs.MODE_NONE;
-            p.ovpnObfsPassword = text(etOvpnObfsPassword);
+            p.ovpnObfsPassword = etOvpnObfsPassword.getText() == null ? "" : etOvpnObfsPassword.getText().toString();
             int scrId = rgOvpnScramble.getCheckedRadioButtonId();
             p.ovpnScrambleMethod = scrId == R.id.rb_scramble_reverse ? OpenVpnObfs.SCRAMBLE_REVERSE
                     : scrId == R.id.rb_scramble_xormask ? OpenVpnObfs.SCRAMBLE_XORMASK
@@ -1236,7 +1245,9 @@ public class ProfileEditorActivity extends AppCompatActivity {
 
         // IKEv2 certificate auth fields
         if (p.protocol == Profile.Protocol.IKEV2) {
-            p.ikev2AuthMode = rgIkev2Auth.getCheckedRadioButtonId() == R.id.rb_ikev2_cert ? "CERT" : "EAP";
+            int ikeAuthId = rgIkev2Auth.getCheckedRadioButtonId();
+            p.ikev2AuthMode = ikeAuthId == R.id.rb_ikev2_cert ? "CERT"
+                    : ikeAuthId == R.id.rb_ikev2_eap_tls ? "EAP_TLS" : "EAP";
             p.ikev2CaCert = etIkev2Ca.getText() == null ? "" : etIkev2Ca.getText().toString().trim();
             p.ikev2ClientCert = ikev2ClientCertB64 == null ? "" : ikev2ClientCertB64;
             p.ikev2ClientCertPass = text(etIkev2ClientPass);
@@ -1245,6 +1256,9 @@ public class ProfileEditorActivity extends AppCompatActivity {
             p.ikev2RemoteId = text(etIkev2RemoteId);
             p.ikev2ExcludedSubnets = text(etIkev2ExcludedSubnets);
             p.ikev2Mtu = text(etIkev2Mtu);
+            p.ikev2Port = text(etIkev2Port);
+            p.ikev2IkeProposal = text(etIkev2IkeProposal);
+            p.ikev2EspProposal = text(etIkev2EspProposal);
         }
 
         // Common options

@@ -220,6 +220,7 @@ public class ProfileDetailActivity extends AppCompatActivity implements VpnManag
         // Log
         findViewById(R.id.log_copy).setOnClickListener(v -> {
             String text = vm.dumpLogs(profile.id);
+            if (text.trim().isEmpty()) text = vm.persistedLastConnectLog(profile.id);
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("VPN Client Pro+ log", text));
             Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show();
@@ -296,7 +297,7 @@ public class ProfileDetailActivity extends AppCompatActivity implements VpnManag
         }
         stProxy.setText(proxy);
 
-        // Proxy mode listening addresses (Xray/V2Ray local SOCKS5/HTTP, no TUN)
+        // Proxy mode listening addresses (local SOCKS5/HTTP, no TUN)
         if (vm.isProxyModeActive() && profile.id.equals(vm.getActiveProfileId())
                 && vm.getProxyListenSocks() != null) {
             stListen.setVisibility(View.VISIBLE);
@@ -309,13 +310,20 @@ public class ProfileDetailActivity extends AppCompatActivity implements VpnManag
             stListen.setText(vm.getProxyListenHttp() != null
                     ? "Listening: " + vm.getProxyListenSocks() + " (SOCKS5) · " + vm.getProxyListenHttp() + " (HTTP)"
                     : "Listening: " + vm.getProxyListenSocks() + " (SOCKS5 via SSH tunnel)");
-        } else if ((profile.protocol == Profile.Protocol.XRAY || profile.protocol == Profile.Protocol.SHADOWSOCKS
-                || profile.protocol == Profile.Protocol.WIREGUARD)
+        } else if (profile.protocol != Profile.Protocol.SSH
                 && Prefs.getSettings(this).isProxyMode()) {
             GlobalSettings gs = Prefs.getSettings(this);
-            String host = gs.proxyLocalhostOnly ? "127.0.0.1" : "0.0.0.0";
+            // Xray-family listeners honour the localhost-only option; the
+            // socks2tun bridge (OpenVPN/OpenConnect/IKEv2/SSTP/AmneziaWG)
+            // always binds 127.0.0.1 only.
+            boolean bridge = profile.protocol == Profile.Protocol.OPENVPN
+                    || profile.protocol == Profile.Protocol.OPENCONNECT
+                    || profile.protocol == Profile.Protocol.IKEV2
+                    || profile.protocol == Profile.Protocol.SSTP
+                    || profile.protocol == Profile.Protocol.AMNEZIAWG;
+            String host = bridge || gs.proxyLocalhostOnly ? "127.0.0.1" : "0.0.0.0";
             stListen.setVisibility(View.VISIBLE);
-            stListen.setText("Proxy mode" + (profile.protocol == Profile.Protocol.WIREGUARD ? " (WireGuard via Xray wireguard outbound)" : "")
+            stListen.setText("Proxy mode" + (profile.protocol == Profile.Protocol.WIREGUARD ? " (WireGuard via Xray wireguard outbound)" : bridge ? " (via socks2tun bridge)" : "")
                     + ": socks5://" + host + ":" + gs.proxySocksPort + " · http://" + host + ":" + gs.proxyHttpPort + " (when connected)");
         } else if (profile.protocol == Profile.Protocol.SSH && Prefs.getSettings(this).isProxyMode()) {
             GlobalSettings gs = Prefs.getSettings(this);
@@ -355,8 +363,40 @@ public class ProfileDetailActivity extends AppCompatActivity implements VpnManag
         List<String> lines = vm.getLogs(profile.id);
         StringBuilder sb = new StringBuilder();
         for (String l : lines) sb.append(l).append('\n');
+        if (sb.length() == 0) {
+            // No in-memory log (e.g. process restarted after a failed connect):
+            // surface the persisted last-connect log/error instead of a blank page.
+            String persisted = vm.persistedLastConnectLog(profile.id);
+            if (!persisted.isEmpty()) {
+                sb.append("--- last connect log (persisted) ---\n").append(persisted);
+            }
+        }
         logText.setText(sb.toString());
         logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    /** Full, untruncated error dialog (charon diagnostics do not fit in a toast). */
+    private void showErrorDialog(String message) {
+        if (isFinishing() || isDestroyed()) return;
+        TextView tv = new TextView(this);
+        tv.setText(message);
+        tv.setTextIsSelectable(true);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        tv.setPadding(pad, pad, pad, pad);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(tv);
+        new AlertDialog.Builder(this)
+                .setTitle("Connection failed")
+                .setView(scroll)
+                .setPositiveButton("OK", null)
+                .setNeutralButton("COPY LOG", (d, w) -> {
+                    String text = vm.dumpLogs(profile.id);
+                    if (text.trim().isEmpty()) text = vm.persistedLastConnectLog(profile.id);
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("VPN Client Pro+ log", text));
+                    Toast.makeText(this, "Log copied", Toast.LENGTH_SHORT).show();
+                })
+                .show();
     }
 
     private void refreshUsage() {
@@ -695,11 +735,17 @@ public class ProfileDetailActivity extends AppCompatActivity implements VpnManag
             if (this.profileId == null) return;
             updateHeader();
             if (this.profileId.equals(profileId)) {
-                if (status == VpnManager.Status.ERROR && message != null && !message.isEmpty()) {
-                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
-                } else if (status == VpnManager.Status.DISCONNECTED && message != null
-                        && (message.contains("Phase 2") || message.contains("not bundled"))) {
-                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                if ((status == VpnManager.Status.ERROR || status == VpnManager.Status.DISCONNECTED)
+                        && message != null && !message.isEmpty()) {
+                    // Toast every terminal message (previously most DISCONNECTED
+                    // reasons were silently swallowed and the page just bounced).
+                    String toastText = message.length() > 180
+                            ? message.substring(0, 180) + "… (full diagnostics in Log tab)"
+                            : message;
+                    Toast.makeText(this, toastText, Toast.LENGTH_LONG).show();
+                    if (status == VpnManager.Status.ERROR && message.length() > 180) {
+                        showErrorDialog(message);
+                    }
                 }
                 if (currentTab == 0) updateStatusPage();
                 if (currentTab == 2) refreshLogText();

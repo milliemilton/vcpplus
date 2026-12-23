@@ -2,34 +2,59 @@ package com.opentunnel.app.engine;
 
 import android.content.Context;
 
-import java.lang.reflect.Field;
+import org.strongswan.android.logic.StrongSwanApplication;
 
 /**
- * The bundled strongSwan fork (io.github.tim06:ikev2 1.1.3) keeps a static application
- * context in StrongSwanApplication.mContext, normally set by StrongSwanApplication.onCreate().
- * OpenTunnel uses its own App class, so we set that field reflectively once per process;
- * LocalCertificateStore / TrustedCertificateManager need it to read the app's certificate
- * files in both the main process and the ":ikev2" service process.
+ * strongSwan (vendored Android 2.7.0 Java layer + 6.2.0 native core, replacing
+ * io.github.tim06:ikev2 1.1.3 / strongSwan 5.9.11) keeps a static application
+ * context, database helper and instance in StrongSwanApplication, normally set
+ * by StrongSwanApplication.onCreate(). OpenTunnel uses its own App class, so
+ * we initialise those statics via StrongSwanApplication.init(Context) once per
+ * process; LocalCertificateStore / TrustedCertificateManager / the profile
+ * data source need them in both the main process and the ":ikev2" process.
+ *
+ * Failures are recorded (not swallowed): IKEv2 connect fails fast with the
+ * recorded reason instead of dying later inside strongSwan with no trace.
  */
 public final class StrongSwanBootstrap {
 
     private static volatile boolean done = false;
+    private static volatile String lastFailure = null;
 
     private StrongSwanBootstrap() {
     }
 
-    public static synchronized void ensureContext(Context context) {
-        if (done || context == null) return;
+    /** Ensures the strongSwan statics are initialised. Returns true on success. */
+    public static synchronized boolean ensureContext(Context context) {
+        if (done) return true;
+        if (context == null) {
+            lastFailure = "no context";
+            return false;
+        }
         try {
-            Class<?> cls = Class.forName("org.strongswan.android.logic.StrongSwanApplication");
-            Field f = cls.getDeclaredField("mContext");
-            f.setAccessible(true);
-            if (f.get(null) == null) {
-                f.set(null, context.getApplicationContext());
+            StrongSwanApplication.init(context);
+            if (StrongSwanApplication.getContext() == null
+                    || StrongSwanApplication.getInstance() == null
+                    || StrongSwanApplication.getInstance().getDatabaseHelper() == null) {
+                lastFailure = "StrongSwanApplication statics still null after init";
+                return false;
             }
             done = true;
-        } catch (Throwable ignored) {
-            // If reflection fails the CA import logs an honest error; nothing else breaks.
+            lastFailure = null;
+            return true;
+        } catch (Throwable t) {
+            lastFailure = t.getClass().getSimpleName()
+                    + (t.getMessage() != null ? ": " + t.getMessage() : "");
+            return false;
         }
+    }
+
+    public static boolean isReady() {
+        return done;
+    }
+
+    /** Recorded bootstrap failure reason, or null when ready/never attempted. */
+    public static String lastFailure() {
+        return lastFailure;
     }
 }

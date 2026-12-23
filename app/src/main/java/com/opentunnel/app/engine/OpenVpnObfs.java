@@ -40,18 +40,56 @@ public final class OpenVpnObfs {
         return MODE_NONE;
     }
 
-    public static String normalizeScrambleMethod(String method) {
-        if (method == null) return SCRAMBLE_OBFUSCATE;
+    public static boolean isScrambleMethod(String method) {
+        if (method == null) return false;
         String m = method.trim().toLowerCase(Locale.ROOT);
-        switch (m) {
-            case SCRAMBLE_REVERSE:
-            case SCRAMBLE_XORMASK:
-            case SCRAMBLE_XORPTRPOS:
-            case SCRAMBLE_OBFUSCATE:
-                return m;
-            default:
-                return SCRAMBLE_OBFUSCATE;
+        return m.equals(SCRAMBLE_REVERSE) || m.equals(SCRAMBLE_XORMASK)
+                || m.equals(SCRAMBLE_XORPTRPOS) || m.equals(SCRAMBLE_OBFUSCATE);
+    }
+
+    /** True for methods that take no password (Tunnelblick XOR patch syntax). */
+    public static boolean scrambleTakesNoPassword(String method) {
+        String m = method == null ? "" : method.trim().toLowerCase(Locale.ROOT);
+        return m.equals(SCRAMBLE_REVERSE) || m.equals(SCRAMBLE_XORPTRPOS);
+    }
+
+    /**
+     * Normalizes a scramble method. Unknown methods are preserved (lowercased) so
+     * validation can reject them instead of silently connecting with obfuscate,
+     * which would scramble differently from the server and fail the handshake.
+     */
+    public static String normalizeScrambleMethod(String method) {
+        if (method == null || method.trim().isEmpty()) return SCRAMBLE_OBFUSCATE;
+        return method.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** Plain-words validation error for the XOR settings, or null when usable. */
+    public static String scrambleError(Profile p) {
+        if (p == null || !MODE_XOR.equals(mode(p))) return null;
+        String m = scrambleMethod(p);
+        if (!isScrambleMethod(m)) {
+            return "Unknown OpenVPN scramble method '" + m
+                    + "' (expected reverse, xormask, xorptrpos or obfuscate)";
         }
+        String pw = p.ovpnObfsPassword == null ? "" : p.ovpnObfsPassword;
+        if (!scrambleTakesNoPassword(m) && pw.isEmpty()) {
+            return "OpenVPN scramble " + m + " requires a password";
+        }
+        return null;
+    }
+
+    /** Quotes a value for an OpenVPN config directive (escapes backslash and quote). */
+    /** Strips one pair of surrounding quotes (imported configs often store them). */
+    static String unquotePassword(String v) {
+        if (v != null && v.length() >= 2
+                && ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'")))) {
+            return v.substring(1, v.length() - 1);
+        }
+        return v;
+    }
+
+    static String quoteDirectiveValue(String v) {
+        return "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
     public static String mode(Profile p) {
@@ -66,12 +104,23 @@ public final class OpenVpnObfs {
         return !MODE_NONE.equals(mode(p));
     }
 
-    /** The `scramble <method> [password]` directive for XOR mode, or null when not XOR. */
+    /**
+     * The `scramble <method> [password]` directive for XOR mode, or null when not XOR.
+     * reverse/xorptrpos take no password; xormask/obfuscate require one (quoted, so
+     * spaces/# /; in the password cannot break the directive).
+     *
+     * @throws IllegalArgumentException on an unknown method or a missing password,
+     *         instead of silently emitting a directive that mismatches the server.
+     */
     public static String scrambleDirective(Profile p) {
         if (!MODE_XOR.equals(mode(p))) return null;
-        StringBuilder sb = new StringBuilder("scramble ").append(scrambleMethod(p));
-        String pw = p.ovpnObfsPassword == null ? "" : p.ovpnObfsPassword;
-        if (!pw.isEmpty()) sb.append(' ').append(pw);
+        String err = scrambleError(p);
+        if (err != null) throw new IllegalArgumentException(err);
+        String m = scrambleMethod(p);
+        StringBuilder sb = new StringBuilder("scramble ").append(m);
+        if (!scrambleTakesNoPassword(m)) {
+            sb.append(' ').append(quoteDirectiveValue(unquotePassword(p.ovpnObfsPassword)));
+        }
         return sb.toString();
     }
 
@@ -146,15 +195,26 @@ public final class OpenVpnObfs {
             if (line.isEmpty()) continue;
             String lower = line.toLowerCase(Locale.ROOT);
             if (lower.startsWith("scramble ") || lower.equals("scramble")) {
-                String[] parts = line.split("\\s+");
-                if (parts.length >= 3 && isScrambleMethod(parts[1])) {
+                List<String> parts = tokenizeConfigLine(line);
+                if (parts.size() >= 2 && isScrambleMethod(parts.get(1))) {
+                    // reverse/xorptrpos take NO password; xormask/obfuscate require one.
+                    // (Previously "scramble reverse" was misparsed as obfuscate with
+                    // password "reverse", so client and server scrambled differently.)
                     p.ovpnObfsMode = MODE_XOR;
-                    p.ovpnScrambleMethod = parts[1].toLowerCase(Locale.ROOT);
-                    p.ovpnObfsPassword = line.substring(line.indexOf(parts[1]) + parts[1].length()).trim();
-                } else if (parts.length >= 2) {
+                    p.ovpnScrambleMethod = parts.get(1).toLowerCase(Locale.ROOT);
+                    p.ovpnObfsPassword = scrambleTakesNoPassword(p.ovpnScrambleMethod)
+                            ? "" : joinFrom(parts, 2);
+                } else if (parts.size() == 2) {
+                    // Legacy form: "scramble <password>" means obfuscate with that password.
                     p.ovpnObfsMode = MODE_XOR;
                     p.ovpnScrambleMethod = SCRAMBLE_OBFUSCATE;
-                    p.ovpnObfsPassword = line.substring(line.indexOf(parts[0]) + parts[0].length()).trim();
+                    p.ovpnObfsPassword = parts.get(1);
+                } else if (parts.size() >= 3) {
+                    // Unknown method with extra tokens: keep it verbatim so validation
+                    // rejects it loudly instead of silently using obfuscate.
+                    p.ovpnObfsMode = MODE_XOR;
+                    p.ovpnScrambleMethod = parts.get(1).toLowerCase(Locale.ROOT);
+                    p.ovpnObfsPassword = joinFrom(parts, 2);
                 }
             } else if (lower.startsWith("# obfs3 ")) {
                 p.ovpnObfsMode = MODE_OBFS3;
@@ -183,10 +243,42 @@ public final class OpenVpnObfs {
         }
     }
 
-    private static boolean isScrambleMethod(String token) {
-        String t = token == null ? "" : token.toLowerCase(Locale.ROOT);
-        return t.equals(SCRAMBLE_REVERSE) || t.equals(SCRAMBLE_XORMASK)
-                || t.equals(SCRAMBLE_XORPTRPOS) || t.equals(SCRAMBLE_OBFUSCATE);
+    private static String joinFrom(List<String> parts, int from) {
+        if (from >= parts.size()) return "";
+        return String.join(" ", parts.subList(from, parts.size()));
+    }
+
+    /** Splits a config line on whitespace, honouring single/double quotes and backslash escapes. */
+    static List<String> tokenizeConfigLine(String line) {
+        List<String> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        char quote = 0;
+        boolean has = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (quote != 0) {
+                if (c == '\\' && i + 1 < line.length()) {
+                    cur.append(line.charAt(++i));
+                } else if (c == quote) {
+                    quote = 0;
+                } else {
+                    cur.append(c);
+                }
+            } else if (c == '"' || c == '\'') {
+                quote = c;
+                has = true;
+            } else if (Character.isWhitespace(c)) {
+                if (has || cur.length() > 0) {
+                    out.add(cur.toString());
+                    cur.setLength(0);
+                    has = false;
+                }
+            } else {
+                cur.append(c);
+            }
+        }
+        if (has || cur.length() > 0) out.add(cur.toString());
+        return out;
     }
 
     private static void applyRemotePort(String hostPort, Profile p) {

@@ -1,0 +1,9 @@
+app/libs/libv2ray.aar (63 MB) is included ONLY in the complete source zip
+(vcpplus-fixed-<version>-complete-source.zip). The smaller source zip
+(vcpplus-fixed-<version>-source.zip) excludes it to stay small; download it
+from the official AndroidLibXrayLite v26.12.22 release asset:
+https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.12.22/libv2ray.aar
+SHA-256: 6dd2e2a0d7a07713790b96109020667594db920153c5a0e924a7dbfa166330e0
+Verified against the GitHub API digest for that release asset on 2026-12-23.
+See app/libs/libv2ray-PROVENANCE.txt for details. Place it at
+app/libs/libv2ray.aar before building.

@@ -14,6 +14,7 @@ import com.opentunnel.app.R;
 import com.opentunnel.app.data.ProfileStore;
 import com.opentunnel.app.engine.OpenConnectConfig;
 import com.opentunnel.app.engine.OpenConnectEngine;
+import com.opentunnel.app.engine.Socks2TunBridge;
 import com.opentunnel.app.engine.VpnManager;
 import com.opentunnel.app.model.Profile;
 import com.opentunnel.app.ui.ProfileListActivity;
@@ -37,6 +38,10 @@ public class OpenConnectVpnService extends VpnService implements OpenConnectEngi
     public static final String ACTION_START = "com.opentunnel.app.action.OPENCONNECT_START";
     public static final String ACTION_STOP = "com.opentunnel.app.action.OPENCONNECT_STOP";
     public static final String EXTRA_PROFILE_ID = "profileId";
+    public static final String EXTRA_PROXY_MODE = "proxyMode";
+    public static final String EXTRA_SOCKS_PORT = "proxySocksPort";
+    public static final String EXTRA_HTTP_PORT = "proxyHttpPort";
+    public static final String EXTRA_LOCALHOST_ONLY = "proxyLocalhostOnly";
     /** Live service instance (used by VpnManager for traffic polling). */
     public static volatile OpenConnectVpnService current;
 
@@ -57,6 +62,12 @@ public class OpenConnectVpnService extends VpnService implements OpenConnectEngi
     private String profileId;
     private Profile profile;
     private volatile OpenConnectEngine engine;
+    // Proxy mode (0.6.1): socketpair + socks2tun bridge instead of a TUN;
+    // service started without VPN consent, no Builder.establish()/protect().
+    private volatile boolean proxyMode = false;
+    private volatile int proxySocksPort = 10808;
+    private volatile int proxyHttpPort = 10809;
+    private volatile boolean proxyLocalhostOnly = true;
 
     @Override
     public void onCreate() {
@@ -78,6 +89,10 @@ public class OpenConnectVpnService extends VpnService implements OpenConnectEngi
             stopSelf();
             return START_NOT_STICKY;
         }
+        proxyMode = intent.getBooleanExtra(EXTRA_PROXY_MODE, false);
+        proxySocksPort = intent.getIntExtra(EXTRA_SOCKS_PORT, 10808);
+        proxyHttpPort = intent.getIntExtra(EXTRA_HTTP_PORT, 10809);
+        proxyLocalhostOnly = intent.getBooleanExtra(EXTRA_LOCALHOST_ONLY, true);
         startForegroundNotification();
         worker.execute(() -> startTunnel(id));
         return START_NOT_STICKY;
@@ -118,7 +133,7 @@ public class OpenConnectVpnService extends VpnService implements OpenConnectEngi
         }
         b.setSmallIcon(AppIconManager.getMonoIconRes(this))
                 .setContentTitle("VPN Client Pro+")
-                .setContentText("OpenConnect tunnel active")
+                .setContentText(proxyMode ? "OpenConnect proxy mode (local SOCKS5/HTTP)" : "OpenConnect tunnel active")
                 .setOngoing(true)
                 .setContentIntent(pi);
         startForeground(NOTIF_ID, b.build());
@@ -126,7 +141,8 @@ public class OpenConnectVpnService extends VpnService implements OpenConnectEngi
 
     private void startTunnel(String id) {
         VpnManager vm = VpnManager.get(this);
-        remoteLog(id, "Starting OpenConnect engine (libopenconnect.so + libstoken.so)");
+        remoteLog(id, "Starting OpenConnect engine (libopenconnect.so + libstoken.so)"
+                + (proxyMode ? " — proxy mode: socketpair + socks2tun local SOCKS5/HTTP, no VpnService TUN/consent" : ""));
         try {
             OpenConnectConfig.loadNativeLibraries();
         } catch (Throwable t) {
@@ -167,7 +183,9 @@ public class OpenConnectVpnService extends VpnService implements OpenConnectEngi
         try {
             eng = new OpenConnectEngine(this, p, globalDns, getPackageName(),
                     getFilesDir().getAbsolutePath(), getCacheDir().getAbsolutePath(),
-                    Prefs.getSettings(this));
+                    Prefs.getSettings(this),
+                    proxyMode ? new Socks2TunBridge.Descriptor(true, proxySocksPort,
+                            proxyHttpPort, proxyLocalhostOnly) : null);
         } catch (Throwable t) {
             reportError(id, "OpenConnect init failed: " + t);
             return;
@@ -261,7 +279,19 @@ public class OpenConnectVpnService extends VpnService implements OpenConnectEngi
 
     @Override
     public boolean protectSocket(int fd) {
+        if (proxyMode) return true; // no TUN: nothing to protect from
         return protect(fd);
+    }
+
+    @Override
+    public void onProxyReady(String socksUrl, String httpUrl) {
+        String id = profileId;
+        if (id != null) VpnManager.get(this).onProxyBridgeReady(id, socksUrl, httpUrl);
+    }
+
+    @Override
+    public android.content.Context bridgeContext() {
+        return this;
     }
 
     @Override

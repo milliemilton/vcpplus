@@ -93,19 +93,19 @@ public class OpenVpnAdvancedTest {
 
         // global scramble before the first <connection>
         int firstConn = cfg.indexOf("<connection>");
-        int globalScramble = cfg.indexOf("scramble xormask secret");
+        int globalScramble = cfg.indexOf("scramble xormask \"secret\"");
         assertTrue(globalScramble >= 0);
         assertTrue("global scramble must be before first <connection>", globalScramble < firstConn);
 
         // one scramble inside every connection block
         assertEquals(2, OpenVpnXorEngine.scrambleApplicationCount(cfg));
-        assertEquals(3, count(cfg, "scramble xormask secret"));
+        assertEquals(3, count(cfg, "scramble xormask \"secret\""));
         int block1Start = cfg.indexOf("<connection>");
         int block1End = cfg.indexOf("</connection>", block1Start);
-        assertTrue(cfg.substring(block1Start, block1End).contains("scramble xormask secret"));
+        assertTrue(cfg.substring(block1Start, block1End).contains("scramble xormask \"secret\""));
         int block2Start = cfg.indexOf("<connection>", block1End);
         int block2End = cfg.indexOf("</connection>", block2Start);
-        assertTrue(cfg.substring(block2Start, block2End).contains("scramble xormask secret"));
+        assertTrue(cfg.substring(block2Start, block2End).contains("scramble xormask \"secret\""));
 
         // old scramble removed entirely
         assertFalse(cfg.contains("scramble reverse oldpass"));
@@ -328,7 +328,7 @@ public class OpenVpnAdvancedTest {
         // global scramble BEFORE first <connection>
         int globalScramble = -1;
         for (int i = 0; i < firstConn; i++) {
-            if (lines[i].trim().equals("scramble obfuscate newsecret")) globalScramble = i;
+            if (lines[i].trim().equals("scramble obfuscate \"newsecret\"")) globalScramble = i;
         }
         assertTrue("global scramble must be placed before the first <connection>", globalScramble >= 0);
         // key-direction and tls-auth before first <connection>
@@ -342,7 +342,7 @@ public class OpenVpnAdvancedTest {
         assertTrue("tls-auth hoisted before first connection", ta >= 0);
         // old scramble removed, exactly 1 global + 3 inside blocks = 4
         assertFalse(udpCfg.contains("oldpass"));
-        assertEquals(4, count(udpCfg, "scramble obfuscate newsecret"));
+        assertEquals(4, count(udpCfg, "scramble obfuscate \"newsecret\""));
         assertEquals(3, OpenVpnXorEngine.scrambleApplicationCount(udpCfg));
         // each block contains scramble and still has proto udp / remote ... udp
         int blocks = 0;
@@ -351,7 +351,7 @@ public class OpenVpnAdvancedTest {
             if (t.equals("<connection>")) {
                 blocks++;
                 assertTrue("scramble must be inside every <connection> block",
-                        i + 1 < lines.length && lines[i + 1].trim().equals("scramble obfuscate newsecret"));
+                        i + 1 < lines.length && lines[i + 1].trim().equals("scramble obfuscate \"newsecret\""));
             }
         }
         assertEquals(3, blocks);

@@ -40,7 +40,7 @@ public class Ikev2CertConfigTest {
         assertEquals("UEsDBBQAAAAIAA==", cfg.clientCertBase64);
         assertEquals("p12pass", cfg.clientCertPass);
         assertEquals("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----", cfg.caCertPem);
-        assertEquals(VpnType.IKEV2_EAP_TLS, cfg.vpnType());
+        assertEquals(VpnType.IKEV2_CERT, cfg.vpnType());
         assertEquals("f000aa01-0451-4000-b000-000000000000", cfg.uuid().toString());
     }
 
@@ -117,7 +117,7 @@ public class Ikev2CertConfigTest {
     @Test
     public void authModeNormalization() {
         assertEquals("CERT", Ikev2Config.normalizeAuthMode("cert"));
-        assertEquals("CERT", Ikev2Config.normalizeAuthMode("Certificate / EAP-TLS"));
+        assertEquals("EAP_TLS", Ikev2Config.normalizeAuthMode("Certificate / EAP-TLS"));
         assertEquals("EAP", Ikev2Config.normalizeAuthMode("EAP"));
         assertEquals("EAP", Ikev2Config.normalizeAuthMode(null));
         assertTrue(new Ikev2Config("n", "g", "u", "p").dnsServers.isEmpty());

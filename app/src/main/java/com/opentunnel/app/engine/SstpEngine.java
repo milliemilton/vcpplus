@@ -52,6 +52,9 @@ public final class SstpEngine {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private String configJson;
+    // Proxy mode (0.6.1): null = VPN mode. Descriptor file in filesDir is
+    // read by SstpCapturingBuilder in the :sstp process.
+    private Socks2TunBridge.Descriptor proxyDescriptor;
     private volatile VpnStateHolder holder;
     private boolean stopping = false;
     private boolean connecting = false;
@@ -171,6 +174,27 @@ public final class SstpEngine {
     // ------------------------------------------------------------------
 
     public void connect(Profile p) {
+        connect(p, null);
+    }
+
+    public void connect(Profile p, Socks2TunBridge.Descriptor proxy) {
+        this.proxyDescriptor = proxy != null && proxy.proxy ? proxy : null;
+        try {
+            // Always written, so a stale proxy descriptor can never leak
+            // into a later VPN-mode attempt in the :sstp process.
+            Socks2TunBridge.Descriptor descriptor = proxyDescriptor != null
+                    ? proxyDescriptor : new Socks2TunBridge.Descriptor();
+            descriptor.writeTo(Socks2TunBridge.descriptorFile(appContext, "sstp"));
+            Socks2TunBridge.clearStatus(appContext, "sstp");
+            if (proxyDescriptor != null) {
+                callback.onLog("SSTP proxy mode: socketpair + socks2tun local SOCKS5/HTTP on 127.0.0.1:"
+                        + proxyDescriptor.socksPort + "/" + proxyDescriptor.httpPort
+                        + " (no VpnService TUN/consent; per-app split tunneling does not apply)");
+            }
+        } catch (Throwable t) {
+            fail("SSTP proxy descriptor error: " + msg(t));
+            return;
+        }
         try {
             configJson = SstpConfigBuilder.buildJson(p, appContext.getPackageName(), Prefs.effectiveDnsOverride(appContext), Prefs.getSettings(appContext));
         } catch (Throwable t) {
@@ -240,6 +264,24 @@ public final class SstpEngine {
                 unavailablePolls = 0;
                 if (!connected) {
                     connected = true;
+                    if (proxyDescriptor != null) {
+                        // Bridge READY precedes Connected (establish() only
+                        // returns the fd once the bridge listens); the :sstp
+                        // process recorded the addresses in the status file.
+                        String[] status = Socks2TunBridge.readStatus(appContext, "sstp");
+                        if (status != null) {
+                            callback.onProxyReady(
+                                    status[0] == null ? null : "socks5://" + status[0],
+                                    status[1] == null ? null : "http://" + status[1]);
+                        } else {
+                            callback.onLog("SSTP proxy mode: bridge status file not found yet — "
+                                    + "proxy should be on 127.0.0.1:" + proxyDescriptor.socksPort
+                                    + "/" + proxyDescriptor.httpPort);
+                            callback.onProxyReady(
+                                    "socks5://127.0.0.1:" + proxyDescriptor.socksPort,
+                                    "http://127.0.0.1:" + proxyDescriptor.httpPort);
+                        }
+                    }
                     callback.onConnected();
                 }
             } else if (st instanceof VpnUiState.Connecting) {

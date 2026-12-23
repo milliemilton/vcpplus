@@ -9,6 +9,10 @@ import org.amnezia.awg.backend.GoBackend;
 import org.amnezia.awg.backend.Statistics;
 import org.amnezia.awg.backend.Tunnel;
 import org.amnezia.awg.config.Config;
+import org.amnezia.awg.config.InetEndpoint;
+import org.amnezia.awg.config.InetNetwork;
+import org.amnezia.awg.config.Peer;
+import org.amnezia.awg.util.SharedLibraryLoader;
 
 import java.io.BufferedReader;
 import java.io.StringReader;
@@ -33,6 +37,13 @@ public final class AmneziaWgEngine {
         void onDisconnected();
 
         void onError(String message);
+
+        /** Proxy mode: local SOCKS5/HTTP bridge is listening (urls may be null). */
+        default void onProxyReady(String socksUrl, String httpUrl) {
+        }
+
+        default void onLog(String message) {
+        }
     }
 
     private final Context appContext;
@@ -42,6 +53,10 @@ public final class AmneziaWgEngine {
     private volatile Tunnel.State state = Tunnel.State.DOWN;
     private Callback callback;
     private volatile boolean wantUp = false;
+    // Proxy mode (0.6.1): native awg handle + bridge, bypassing GoBackend Java.
+    private volatile int proxyHandle = -1;
+    private Socks2TunBridge proxyBridge;
+    private android.os.ParcelFileDescriptor proxyEngineEnd;
 
     public AmneziaWgEngine(Context context) {
         this.appContext = context.getApplicationContext();
@@ -180,9 +195,145 @@ public final class AmneziaWgEngine {
         if (c != null) c.onConnected();
     }
 
+    /**
+     * Proxy mode connect: bypasses the GoBackend Java layer (which insists on
+     * a VpnService TUN) and calls the public native
+     * {@code org.amnezia.awg.GoBackend.awgTurnOn(name, fd, userspaceConfig)}
+     * directly with the engine end of a SOCK_DGRAM socketpair; the stack end
+     * goes to the socks2tun bridge. No VpnService, no consent, no protect()
+     * (awg-go's endpoint socket uses the normal network). Endpoint hostnames
+     * are resolved first, exactly like GoBackend does (getResolved()).
+     * Blocking; call from a worker thread. onConnected fires only after the
+     * bridge reports READY.
+     */
+    public void connectProxy(Profile profile, Socks2TunBridge.Descriptor descriptor,
+                             Callback cb) throws Exception {
+        this.callback = cb;
+        String configText = buildConfigText(profile);
+        Config config = Config.parse(new BufferedReader(new StringReader(configText)));
+
+        // Resolve peer endpoints (GoBackend retries for ~10 s; mirror that).
+        for (Peer peer : config.getPeers()) {
+            InetEndpoint endpoint = peer.getEndpoint().orElse(null);
+            if (endpoint == null) continue;
+            boolean resolved = false;
+            for (int attempt = 0; attempt < 10 && !resolved; attempt++) {
+                resolved = endpoint.getResolved().isPresent();
+                if (!resolved && attempt < 9) {
+                    log(cb, "AmneziaWG proxy: endpoint \"" + endpoint.getHost()
+                            + "\" failed to resolve; trying again");
+                    Thread.sleep(1000);
+                }
+            }
+            if (!resolved) {
+                throw new BackendException(BackendException.Reason.DNS_RESOLUTION_FAILURE,
+                        endpoint.getHost());
+            }
+        }
+
+        SharedLibraryLoader.loadSharedLibrary(appContext, "awg-go");
+        log(cb, "AmneziaWG proxy mode: awg-go " + org.amnezia.awg.GoBackend.awgVersion()
+                + " via native awgTurnOn on a socketpair (no VpnService TUN/consent)");
+
+        android.os.ParcelFileDescriptor[] pair = Socks2TunBridge.createSocketPair(true);
+        int handle;
+        try {
+            handle = org.amnezia.awg.GoBackend.awgTurnOn(
+                    TUNNEL_NAME, pair[0].detachFd(), config.toAwgUserspaceString());
+        } catch (Throwable t) {
+            Socks2TunBridge.closeQuietly(pair[0]);
+            Socks2TunBridge.closeQuietly(pair[1]);
+            throw t instanceof Exception ? (Exception) t : new IllegalStateException(t);
+        }
+        Socks2TunBridge.closeQuietly(pair[0]); // detached; awg-go owns the fd now
+        if (handle < 0) {
+            Socks2TunBridge.closeQuietly(pair[1]);
+            throw new BackendException(BackendException.Reason.GO_ACTIVATION_ERROR_CODE, handle);
+        }
+        proxyHandle = handle;
+        wantUp = true;
+
+        Socks2TunBridge.Config cfg = descriptor.toConfig("amneziawg");
+        for (InetNetwork addr : config.getInterface().getAddresses()) {
+            cfg.addIp(addr.getAddress().getHostAddress());
+        }
+        for (java.net.InetAddress dns : config.getInterface().getDnsServers()) {
+            cfg.addDns(dns.getHostAddress());
+        }
+        cfg.mtu = config.getInterface().getMtu().orElse(profile.effectiveMtu());
+        Socks2TunBridge bridge = new Socks2TunBridge();
+        Socks2TunBridge.Ready ready = bridge.start(appContext, cfg, pair[1],
+                line -> log(cb, line));
+        if (ready == null) {
+            disconnectProxy();
+            throw new IllegalStateException(
+                    "AmneziaWG proxy bridge (socks2tun) did not come up");
+        }
+        proxyBridge = bridge;
+        state = Tunnel.State.UP;
+        cb.onProxyReady(ready.socksUrl(), ready.httpUrl());
+        cb.onConnected();
+    }
+
+    private void log(Callback cb, String message) {
+        if (cb != null) cb.onLog(message);
+    }
+
+    /** Proxy mode teardown: bridge first, then awgTurnOff. Idempotent. */
+    public void disconnectProxy() {
+        wantUp = false;
+        if (proxyBridge != null) {
+            proxyBridge.stop();
+            proxyBridge = null;
+        }
+        Socks2TunBridge.clearStatus(appContext, "amneziawg");
+        int handle = proxyHandle;
+        proxyHandle = -1;
+        if (handle >= 0) {
+            try {
+                org.amnezia.awg.GoBackend.awgTurnOff(handle);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (proxyEngineEnd != null) {
+            Socks2TunBridge.closeQuietly(proxyEngineEnd);
+            proxyEngineEnd = null;
+        }
+        state = Tunnel.State.DOWN;
+    }
+
+    public boolean isProxyUp() {
+        return proxyHandle >= 0;
+    }
+
+    /**
+     * Parses rx/tx byte counters from awgGetConfig (UAPI: rx_bytes=/tx_bytes=
+     * per peer). Pure/static for unit tests. Returns {rx, tx} summed over peers.
+     */
+    public static long[] parseAwgConfigStats(String config) {
+        long rx = 0, tx = 0;
+        if (config != null) {
+            for (String line : config.split("\n")) {
+                String t = line.trim();
+                try {
+                    if (t.startsWith("rx_bytes=")) rx += Long.parseLong(t.substring(9).trim());
+                    else if (t.startsWith("tx_bytes=")) tx += Long.parseLong(t.substring(9).trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return new long[]{rx, tx};
+    }
+
     /** Blocking disconnect; call from a worker thread. */
     public void disconnect() throws Exception {
         wantUp = false;
+        if (proxyHandle >= 0 || proxyBridge != null) {
+            disconnectProxy();
+            Callback c = this.callback;
+            if (c != null) c.onDisconnected();
+            return;
+        }
         if (backend != null && tunnel != null) {
             backend.setState(tunnel, Tunnel.State.DOWN, null);
         }
@@ -198,6 +349,10 @@ public final class AmneziaWgEngine {
     /** Returns {rxBytes, txBytes} since tunnel start, or null when unavailable. */
     public long[] trafficTotals() {
         try {
+            if (proxyHandle >= 0) {
+                String cfg = org.amnezia.awg.GoBackend.awgGetConfig(proxyHandle);
+                return parseAwgConfigStats(cfg);
+            }
             if (backend == null || tunnel == null) return null;
             Statistics stats = backend.getStatistics(tunnel);
             if (stats == null) return null;

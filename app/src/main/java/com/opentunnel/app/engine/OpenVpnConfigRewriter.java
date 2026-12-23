@@ -319,6 +319,28 @@ public final class OpenVpnConfigRewriter {
         return join(out);
     }
 
+    private static final java.util.regex.Pattern SCRAMBLE_LINE =
+            java.util.regex.Pattern.compile("^\\s*scramble(\\s|$)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** True for a real scramble directive line ("scramble", "scramble reverse", tab-separated...). */
+    public static boolean isScrambleLine(String line) {
+        return line != null && SCRAMBLE_LINE.matcher(line).find();
+    }
+
+    /**
+     * Removes every scramble directive (regex ^\s*scramble(\s|$), case-insensitive).
+     * The old prefix strip ("scramble ") missed tab-separated and bare scramble lines,
+     * leaving a second, conflicting scramble directive in the config.
+     */
+    public static String removeScrambleDirectives(String config) {
+        if (config == null) return "";
+        List<String> out = new ArrayList<>();
+        for (String line : config.split("\r?\n", -1)) {
+            if (!isScrambleLine(line)) out.add(line);
+        }
+        return join(out);
+    }
+
     /** Removes every &lt;connection&gt;...&lt;/connection&gt; block (used for the single obfs relay). */
     public static String removeConnectionBlocks(String config) {
         if (config == null) return "";
@@ -344,13 +366,13 @@ public final class OpenVpnConfigRewriter {
         String[] lines = config.split("\\r?\\n", -1);
         List<int[]> blocks = connectionBlocks(lines);
         if (blocks.isEmpty()) {
-            for (String l : lines) if (l.trim().toLowerCase(Locale.ROOT).startsWith("scramble")) return 1;
+            for (String l : lines) if (isScrambleLine(l)) return 1;
             return 0;
         }
         int n = 0;
         for (int[] b : blocks) {
             for (int i = b[0]; i < b[1]; i++) {
-                if (lines[i].trim().toLowerCase(Locale.ROOT).startsWith("scramble")) {
+                if (isScrambleLine(lines[i])) {
                     n++;
                     break;
                 }
@@ -368,7 +390,7 @@ public final class OpenVpnConfigRewriter {
         if (config == null) config = "";
         if (scrambleLine == null || scrambleLine.trim().isEmpty()) return config;
         // Strip every existing scramble line first (global and inside connection blocks).
-        String cleaned = removeDirectives(config, "scramble ");
+        String cleaned = removeScrambleDirectives(config);
         List<String> lines = new ArrayList<>();
         for (String l : cleaned.split("\\r?\\n", -1)) lines.add(l);
 

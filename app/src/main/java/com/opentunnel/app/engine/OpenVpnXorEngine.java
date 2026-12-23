@@ -78,7 +78,7 @@ public final class OpenVpnXorEngine {
             if (scramble != null && !scramble.isEmpty()) {
                 base = OpenVpnConfigRewriter.injectScramble(base, scramble);
             } else {
-                base = removeLinesStartingWith(base, "scramble");
+                base = OpenVpnConfigRewriter.removeScrambleDirectives(base);
             }
         }
 
@@ -90,8 +90,8 @@ public final class OpenVpnXorEngine {
             base = OpenVpnConfigRewriter.removeConnectionBlocks(base);
             base = removeLinesStartingWith(base, "remote ", "remote-random", "proto ",
                     "socks-proxy", "http-proxy");
-            base = appendLine(base, "proto tcp-client");
-            base = appendLine(base, "remote 127.0.0.1 " + obfsRelayPort);
+            base = OpenVpnConfigRewriter.insertAtGlobalPoint(base,
+                    "proto tcp-client", "remote 127.0.0.1 " + obfsRelayPort);
         }
 
         // Real auth-user-pass: make sure the config asks for credentials interactively so
@@ -99,35 +99,49 @@ public final class OpenVpnXorEngine {
         boolean wantsAuth = OpenVpnConfigBuilder.hasUserPasswordAuth(p) || hasLine(base, "auth-user-pass");
         if (wantsAuth) {
             base = removeLinesStartingWith(base, "auth-user-pass");
-            base = appendLine(base, "auth-user-pass");
+            base = OpenVpnConfigRewriter.insertAtGlobalPoint(base, "auth-user-pass");
         }
 
         // Android TUN / routes / DNS are driven over the unix management socket.
-        StringBuilder out = new StringBuilder(base);
-        if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
-        out.append("machine-readable-output\n");
-        out.append("allow-recursive-routing\n");
-        out.append("ifconfig-nowarn\n");
-        out.append("management ").append(mgmtSocketPath).append(" unix\n");
-        out.append("management-client\n");
-        out.append("management-query-passwords\n");
-        out.append("management-hold\n");
-        out.append("setenv IV_GUI_VER \"VPN Client Pro+ 0.5.5\"\n");
-        out.append("setenv IV_PLAT android\n");
+        // These directives MUST land at the global point, before the first <connection>
+        // block: appended at EOF they sit after connection blocks, where OpenVPN 2.7
+        // ignores connection-profile options (tun-mtu/verb/dev silently dropped).
+        List<String> tail = new ArrayList<>();
+        tail.add("machine-readable-output");
+        tail.add("allow-recursive-routing");
+        tail.add("ifconfig-nowarn");
+        tail.add("management " + mgmtSocketPath + " unix");
+        tail.add("management-client");
+        tail.add("management-query-passwords");
+        tail.add("management-hold");
+        tail.add("setenv IV_GUI_VER \"VPN Client Pro+ 0.5.7\"");
+        tail.add("setenv IV_PLAT android");
 
-        // Optional explicit MTU override from the profile.
+        // Optional explicit MTU override from the profile (global point, see above).
+        // The TUN builder then uses the negotiated IFCONFIG mtu, which reflects this.
         if (p.mtuOverride != null && !p.mtuOverride.trim().isEmpty()) {
-            out.append("tun-mtu ").append(p.effectiveMtu()).append('\n');
+            base = removeLinesStartingWith(base, "tun-mtu");
+            tail.add("tun-mtu " + p.effectiveMtu());
         } else if (p.setMtu && p.tunnelMtu != null && !p.tunnelMtu.trim().isEmpty()) {
-            out.append("tun-mtu ").append(p.effectiveMtu()).append('\n');
+            base = removeLinesStartingWith(base, "tun-mtu");
+            tail.add("tun-mtu " + p.effectiveMtu());
         }
-        if (!hasLine(out.toString(), "verb ")) {
-            out.append("verb 3\n");
+        // Safe TCP MSS clamp so full-size segments survive tunnel overhead on
+        // restrictive paths; only when the config/profile does not set mssfix itself.
+        if (!hasLine(base, "mssfix")) {
+            tail.add("mssfix 1360");
         }
-        if (!hasLine(out.toString(), "dev ")) {
-            out.append("dev tun\n");
+        // Keep verb >= 4 while connecting so PUSH_REPLY / route / DNS import lines
+        // are in the log when a tunnel comes up but passes no data.
+        int verb = configuredVerb(base);
+        if (verb < 4) {
+            base = removeLinesStartingWith(base, "verb ");
+            tail.add("verb 4");
         }
-        return out.toString();
+        if (!hasLine(base, "dev ")) {
+            tail.add("dev tun");
+        }
+        return OpenVpnConfigRewriter.insertAtGlobalPoint(base, tail.toArray(new String[0]));
     }
 
     // ------------------------------------------------------------------
@@ -514,6 +528,155 @@ public final class OpenVpnXorEngine {
         }
         if (total == 0) return "0 directive(s)";
         return total + " directive(s) [" + detail + "]; global=" + global + ", inBlocks=" + inBlocks;
+    }
+
+    // ------------------------------------------------------------------
+    // TUN route / DNS decisions (pure, unit-tested)
+    // ------------------------------------------------------------------
+
+    /** Explicit routing intent found in the generated config text. */
+    public static final class ConfigIntent {
+        public boolean routeNopull;
+        public boolean redirectGateway;
+        public boolean pullFilterIgnoresRedirect;
+        public boolean blockIpv6;
+
+        public String describe() {
+            return "route-nopull=" + routeNopull + ", redirect-gateway=" + redirectGateway
+                    + ", pull-filter-ignore-redirect=" + pullFilterIgnoresRedirect
+                    + ", block-ipv6=" + blockIpv6;
+        }
+    }
+
+    public static ConfigIntent configIntent(String configText) {
+        ConfigIntent in = new ConfigIntent();
+        if (configText == null) return in;
+        for (String raw : configText.split("\r?\n")) {
+            String t = raw.trim().toLowerCase(Locale.ROOT);
+            if (t.isEmpty() || t.startsWith("#") || t.startsWith(";")) continue;
+            if (t.equals("route-nopull") || t.startsWith("route-nopull ") || t.startsWith("route-nopull\t")) {
+                in.routeNopull = true;
+            } else if (t.startsWith("redirect-gateway")) {
+                in.redirectGateway = true;
+            } else if (t.startsWith("block-ipv6")) {
+                in.blockIpv6 = true;
+            } else if (t.startsWith("pull-filter") && t.contains("ignore")
+                    && (t.contains("redirect-gateway") || t.contains("\"route"))) {
+                in.pullFilterIgnoresRedirect = true;
+            }
+        }
+        return in;
+    }
+
+    /** Normalised IPv4 CIDR (host bits masked), or null when invalid. */
+    public static String normalizeRoute4(String ip, int prefix) {
+        String net = NetUtils.normalizeIpv4Network(ip, prefix);
+        return net == null ? null : net + "/" + prefix;
+    }
+
+    /** Normalised IPv6 CIDR (host bits masked), or null when invalid. */
+    public static String normalizeRoute6(String ip, int prefix) {
+        String net = NetUtils.normalizeIpv6Network(ip, prefix);
+        return net == null ? null : net + "/" + prefix;
+    }
+
+    /** True when the route list already covers the whole IPv4 space (0.0.0.0/0 or both /1s). */
+    public static boolean coversDefaultRoute4(List<String> routes4) {
+        if (routes4 == null) return false;
+        boolean low = false, high = false;
+        for (String r : routes4) {
+            if (r == null) continue;
+            String[] c = NetUtils.splitCidr(r.trim());
+            int prefix;
+            try {
+                prefix = Integer.parseInt(c[1]);
+            } catch (Exception e) {
+                continue;
+            }
+            String norm = normalizeRoute4(c[0], prefix);
+            if ("0.0.0.0/0".equals(norm)) return true;
+            if ("0.0.0.0/1".equals(norm)) low = true;
+            if ("128.0.0.0/1".equals(norm)) high = true;
+        }
+        return low && high;
+    }
+
+    /** True when the route list already covers the whole IPv6 space (::/0 or both /1s). */
+    public static boolean coversDefaultRoute6(List<String> routes6) {
+        if (routes6 == null) return false;
+        boolean low = false, high = false;
+        for (String r : routes6) {
+            if (r == null) continue;
+            String[] c = NetUtils.splitCidr(r.trim());
+            int prefix;
+            try {
+                prefix = Integer.parseInt(c[1]);
+            } catch (Exception e) {
+                continue;
+            }
+            String norm = normalizeRoute6(c[0], prefix);
+            if ("::/0".equals(norm)) return true;
+            if ("::/1".equals(norm)) low = true;
+            if ("8000::/1".equals(norm)) high = true;
+        }
+        return low && high;
+    }
+
+    /**
+     * Whether the TUN builder must add the def1 default route (0.0.0.0/1 + 128.0.0.0/1)
+     * itself. This is the "tunnel up, no data" fix: many servers push only the tunnel
+     * subnet (or redirect-gateway is lost), and without a default route Android sends
+     * app traffic outside the TUN. Explicit split-tunnel intent is respected:
+     * route-nopull, a pull-filter ignoring redirect-gateway, or user-configured
+     * include routes all suppress the fallback.
+     */
+    public static boolean shouldAddDefaultRoute4(List<String> routes4, ConfigIntent intent,
+                                                 boolean hasExplicitIncludeRoutes) {
+        if (coversDefaultRoute4(routes4)) return false;
+        if (intent != null && (intent.routeNopull || intent.pullFilterIgnoresRedirect)) return false;
+        if (hasExplicitIncludeRoutes) return false;
+        return true;
+    }
+
+    /** Reason string for the default-route decision, for the connect log. */
+    public static String defaultRouteDecision(List<String> routes4, ConfigIntent intent,
+                                              boolean hasExplicitIncludeRoutes) {
+        if (coversDefaultRoute4(routes4)) return "pushed routes already cover default";
+        if (intent != null && intent.routeNopull) return "route-nopull set (explicit split tunnel)";
+        if (intent != null && intent.pullFilterIgnoresRedirect) {
+            return "pull-filter ignores redirect-gateway (explicit split tunnel)";
+        }
+        if (hasExplicitIncludeRoutes) return "explicit include routes configured (split tunnel)";
+        return "no pushed default route — adding 0.0.0.0/1 + 128.0.0.0/1 fallback";
+    }
+
+    /**
+     * DNS servers to add when none were pushed/configured, so name resolution works
+     * inside the tunnel. Empty when at least one DNS server was already added.
+     * Uses the configured default DNS first, then 1.1.1.1 / 8.8.8.8.
+     */
+    public static List<String> dnsFallback(int dnsAlreadyAdded, String configuredDefaultDns) {
+        List<String> out = new ArrayList<>();
+        if (dnsAlreadyAdded > 0) return out;
+        if (configuredDefaultDns != null) {
+            for (String part : configuredDefaultDns.trim().split("[,;\\s]+")) {
+                String s = part.trim();
+                if ((NetUtils.isIpv4Literal(s) || NetUtils.isIpv6Literal(s)) && !out.contains(s)) {
+                    out.add(s);
+                }
+            }
+        }
+        for (String s : new String[]{"1.1.1.1", "8.8.8.8"}) {
+            if (!out.contains(s)) out.add(s);
+            if (out.size() >= 2) break;
+        }
+        return out;
+    }
+
+    /** Redacts auth-token values from a PUSH_REPLY / options-import log line. */
+    public static String redactPushReply(String line) {
+        if (line == null) return "";
+        return line.replaceAll("(?i)(auth-token\\s+)\\S+", "$1<redacted>");
     }
 
     /** Builds list of normalized CIDR strings from (address, netmask) for tests/util. */

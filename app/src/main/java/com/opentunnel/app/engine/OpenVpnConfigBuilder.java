@@ -57,20 +57,25 @@ public final class OpenVpnConfigBuilder {
         return applyGlobalDns(base, globalDnsOverride);
     }
 
-    /** Appends `dhcp-option DNS <ip>` lines for pure-IP entries of the global DNS override. */
+    /**
+     * Inserts `dhcp-option DNS <ip>` lines for pure-IP entries of the global DNS override
+     * at the global point (before the first &lt;connection&gt; block). Appending them at EOF
+     * put them after connection blocks, where OpenVPN 2.7 ignores connection-profile
+     * options — the tunnel came up with no DNS at all.
+     */
     public static String applyGlobalDns(String configText, String globalDnsOverride) {
         if (configText == null) configText = "";
         if (globalDnsOverride == null || globalDnsOverride.trim().isEmpty()) return configText;
-        StringBuilder sb = new StringBuilder(configText);
-        if (sb.length() > 0 && sb.charAt(sb.length() - 1) != '\n') sb.append('\n');
+        List<String> adds = new ArrayList<>();
         for (String part : globalDnsOverride.trim().split("[,;\\s]+")) {
             String s = part.trim();
             if (s.isEmpty() || s.contains("://")) continue;
             if (!com.opentunnel.app.model.GlobalSettings.isIpLiteral(s)) continue;
             String line = "dhcp-option DNS " + s;
-            if (!configText.contains(line)) sb.append(line).append('\n');
+            if (!configText.contains(line) && !adds.contains(line)) adds.add(line);
         }
-        return sb.toString().trim();
+        if (adds.isEmpty()) return configText;
+        return OpenVpnConfigRewriter.insertAtGlobalPoint(configText, adds.toArray(new String[0]));
     }
 
     /** Config text + obfuscation directive preview/export block (for export / patched engines). */

@@ -14,4 +14,8 @@ public interface EngineCallback {
     /** Optional informational line forwarded to the per-profile log. */
     default void onLog(String message) {
     }
+
+    /** Proxy mode: local SOCKS5/HTTP bridge is listening (urls may be null). */
+    default void onProxyReady(String socksUrl, String httpUrl) {
+    }
 }

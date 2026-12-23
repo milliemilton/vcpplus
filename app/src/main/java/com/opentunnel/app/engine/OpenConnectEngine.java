@@ -41,6 +41,15 @@ public class OpenConnectEngine extends LibOpenConnect {
         void onDisconnected(String message);
 
         void onError(String message);
+
+        /** Proxy mode: socks2tun bridge READY (local SOCKS5/HTTP listening). */
+        default void onProxyReady(String socksUrl, String httpUrl) {
+        }
+
+        /** Android context for starting the socks2tun bridge (proxy mode). */
+        default android.content.Context bridgeContext() {
+            return null;
+        }
     }
 
     private final Host host;
@@ -50,6 +59,9 @@ public class OpenConnectEngine extends LibOpenConnect {
     private final String filesDir;
     private final String cacheDir;
     private final GlobalSettings globalSettings;
+    // Proxy mode (0.6.1): null descriptor = VPN mode (VpnService TUN).
+    private final Socks2TunBridge.Descriptor proxyDescriptor;
+    private Socks2TunBridge bridge;
 
     private final Object tunLock = new Object();
     private final Object statsLock = new Object();
@@ -67,6 +79,13 @@ public class OpenConnectEngine extends LibOpenConnect {
     public OpenConnectEngine(Host host, Profile profile, String globalDnsOverride,
                              String selfPackage, String filesDir, String cacheDir,
                              GlobalSettings globalSettings) {
+        this(host, profile, globalDnsOverride, selfPackage, filesDir, cacheDir, globalSettings, null);
+    }
+
+    public OpenConnectEngine(Host host, Profile profile, String globalDnsOverride,
+                             String selfPackage, String filesDir, String cacheDir,
+                             GlobalSettings globalSettings,
+                             Socks2TunBridge.Descriptor proxyDescriptor) {
         super("VPN Client Pro+ 0.5.5");
         this.host = host;
         this.profile = profile;
@@ -75,6 +94,11 @@ public class OpenConnectEngine extends LibOpenConnect {
         this.filesDir = filesDir;
         this.cacheDir = cacheDir;
         this.globalSettings = globalSettings;
+        this.proxyDescriptor = proxyDescriptor != null && proxyDescriptor.proxy ? proxyDescriptor : null;
+    }
+
+    public boolean isProxyMode() {
+        return proxyDescriptor != null;
     }
 
     // ------------------------------------------------------------------
@@ -131,6 +155,13 @@ public class OpenConnectEngine extends LibOpenConnect {
 
     @Override
     public void onProtectSocket(int fd) {
+        if (isProxyMode()) {
+            // No TUN is established, so libopenconnect's sockets already use
+            // the normal network — protect() is unnecessary (and would fail
+            // without VPN consent).
+            host.log("Proxy mode: socket fd " + fd + " needs no protect() (no TUN)");
+            return;
+        }
         if (!host.protectSocket(fd)) host.log("Could not protect OpenConnect socket fd " + fd);
     }
 
@@ -146,7 +177,8 @@ public class OpenConnectEngine extends LibOpenConnect {
     @Override
     public void onSetupTun() {
         // Invoked from the native mainloop when the tunnel device is not up yet (e.g. after
-        // a reconnect). Establish our VpnService TUN and hand the fd to libopenconnect.
+        // a reconnect). Establish our VpnService TUN (or, in proxy mode, a fresh
+        // socketpair + restarted socks2tun bridge) and hand the fd to libopenconnect.
         if (!stopRequested) establishTun();
     }
 
@@ -220,7 +252,7 @@ public class OpenConnectEngine extends LibOpenConnect {
             }
             if (stopRequested) return;
             if (!establishTun()) {
-                host.onError("Could not establish the Android TUN device for OpenConnect");
+                host.onError(isProxyMode() ? "Could not establish the OpenConnect proxy bridge (socks2tun)" : "Could not establish the Android TUN device for OpenConnect");
                 return;
             }
             connected = true;
@@ -241,6 +273,12 @@ public class OpenConnectEngine extends LibOpenConnect {
 
     private void closeTun() {
         synchronized (tunLock) {
+            if (bridge != null) {
+                bridge.stop();
+                bridge = null;
+                android.content.Context ctx = host.bridgeContext();
+                if (ctx != null) Socks2TunBridge.clearStatus(ctx, "openconnect");
+            }
             if (tunPfd != null) {
                 try {
                     tunPfd.close();
@@ -249,6 +287,87 @@ public class OpenConnectEngine extends LibOpenConnect {
                 tunPfd = null;
             }
         }
+    }
+
+    /**
+     * Proxy mode TUN: SOCK_DGRAM socketpair instead of VpnService.Builder.
+     * Engine end goes to libopenconnect via setupTunFD, stack end to a fresh
+     * socks2tun bridge with the IPInfo address/DNS/MTU. Called again from
+     * onSetupTun after a reconnect: the old pair/bridge are torn down and a
+     * fresh pair is handed off. Returns true only once the bridge reports
+     * READY, so "connected" is gated on the local proxy listening.
+     * Caller holds tunLock.
+     */
+    private boolean establishProxyTun(IPInfo ip) {
+        // Tear down any previous pair/bridge (reconnect re-handoff).
+        if (bridge != null) {
+            bridge.stop();
+            bridge = null;
+        }
+        if (tunPfd != null) {
+            try {
+                tunPfd.close();
+            } catch (Exception ignored) {
+            }
+            tunPfd = null;
+        }
+        android.content.Context ctx = host.bridgeContext();
+        if (ctx == null) {
+            host.log("Proxy mode: no context available to start socks2tun bridge");
+            return false;
+        }
+        Socks2TunBridge.Config cfg = proxyDescriptor.toConfig("openconnect");
+        if (ip.addr != null) cfg.addIp(ip.addr);
+        if (ip.netmask6 != null && !ip.netmask6.trim().isEmpty()) {
+            cfg.addIp(NetUtils.splitCidr(ip.netmask6)[0]);
+        }
+        // DNS: global / per-profile override wins, otherwise server-pushed DNS
+        // (same resolution order as the VPN-mode Builder path).
+        List<String> override = new ArrayList<>();
+        if (globalDnsOverride != null && !globalDnsOverride.trim().isEmpty()) {
+            override.addAll(GlobalSettings.parseDnsList(globalDnsOverride));
+        } else if (profile.dnsOverride != null && !profile.dnsOverride.trim().isEmpty()) {
+            override.addAll(GlobalSettings.parseDnsList(profile.dnsOverride));
+        }
+        if (!override.isEmpty()) cfg.addDns(override);
+        if (cfg.dns.isEmpty() && ip.DNS != null) {
+            for (String d : ip.DNS) if (d != null) cfg.addDns(d.trim());
+        }
+        int mtu = ip.MTU > 0 ? ip.MTU : profile.effectiveMtu();
+        if (profile.mtuOverride != null && !profile.mtuOverride.trim().isEmpty()) mtu = profile.effectiveMtu();
+        cfg.mtu = mtu;
+        if (cfg.ips.isEmpty()) {
+            host.log("Proxy mode: server pushed no tunnel IP address — cannot start bridge");
+            return false;
+        }
+        ParcelFileDescriptor[] pair;
+        try {
+            pair = Socks2TunBridge.createSocketPair(false);
+        } catch (Throwable t) {
+            host.log("Proxy mode socketpair failed: " + t);
+            return false;
+        }
+        Socks2TunBridge b = new Socks2TunBridge();
+        Socks2TunBridge.Ready ready = b.start(ctx, cfg, pair[1], host::log);
+        if (ready == null) {
+            Socks2TunBridge.closeQuietly(pair[0]);
+            host.log("Proxy bridge did not come up — OpenConnect proxy mode aborted");
+            return false;
+        }
+        int r = setupTunFD(pair[0].getFd());
+        if (r != 0) {
+            host.log("setupTunFD (proxy socketpair) failed: " + r);
+            b.stop();
+            Socks2TunBridge.closeQuietly(pair[0]);
+            Socks2TunBridge.clearStatus(ctx, "openconnect");
+            return false;
+        }
+        bridge = b;
+        tunPfd = pair[0];
+        host.log("Proxy TUN established (socketpair): ips=" + cfg.ips + ", mtu=" + mtu
+                + ", dns=" + cfg.dns + " — local SOCKS5/HTTP via socks2tun, no Android TUN");
+        host.onProxyReady(ready.socksUrl(), ready.httpUrl());
+        return true;
     }
 
     /** Requests cancellation of a running {@link #run()} from another thread. */
@@ -289,11 +408,14 @@ public class OpenConnectEngine extends LibOpenConnect {
 
     private boolean establishTun() {
         synchronized (tunLock) {
-            if (tunPfd != null) return true;
+            if (tunPfd != null && !isProxyMode()) return true;
             IPInfo ip = getIPInfo();
             if (ip == null) {
                 host.log("getIPInfo() returned null");
                 return false;
+            }
+            if (isProxyMode()) {
+                return establishProxyTun(ip);
             }
             try {
                 VpnService.Builder b = host.newBuilder();

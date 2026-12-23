@@ -58,7 +58,7 @@ public class OpenVpnObfsTest {
         assertEquals("xormask", OpenVpnObfs.normalizeScrambleMethod("xormask"));
         assertEquals("xorptrpos", OpenVpnObfs.normalizeScrambleMethod("xorptrpos"));
         assertEquals("obfuscate", OpenVpnObfs.normalizeScrambleMethod("obfuscate"));
-        assertEquals("obfuscate", OpenVpnObfs.normalizeScrambleMethod("bogus"));
+        assertEquals("bogus", OpenVpnObfs.normalizeScrambleMethod("bogus")); // preserved so validation rejects it
     }
 
     @Test
@@ -71,10 +71,10 @@ public class OpenVpnObfsTest {
         p.ovpnScrambleMethod = "xormask";
         p.ovpnObfsPassword = "secret";
         assertTrue(OpenVpnObfs.isEnabled(p));
-        assertEquals("scramble xormask secret", OpenVpnObfs.scrambleDirective(p));
+        assertEquals("scramble xormask \"secret\"", OpenVpnObfs.scrambleDirective(p));
         List<String> lines = OpenVpnObfs.exportDirectives(p);
         assertEquals(1, lines.size());
-        assertEquals("scramble xormask secret", lines.get(0));
+        assertEquals("scramble xormask \"secret\"", lines.get(0));
 
         p.ovpnScrambleMethod = "reverse";
         p.ovpnObfsPassword = "";
@@ -142,7 +142,7 @@ public class OpenVpnObfsTest {
 
         String export = OpenVpnConfigBuilder.buildExportText(p);
         assertTrue(export.contains("remote vpn.example.com 1194"));
-        assertTrue(export.contains("scramble xormask secret"));
+        assertTrue(export.contains("scramble xormask \"secret\""));
 
         String connectCfg = OpenVpnConfigBuilder.buildConfigText(p);
         assertFalse(connectCfg.contains("scramble"));

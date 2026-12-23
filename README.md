@@ -1,8 +1,94 @@
-# VPN Client Pro+ (OpenTunnel) 0.5.5
+# VPN Client Pro+ (OpenTunnel) 0.6.1
 
 Open-source multi-protocol Android VPN client, package `com.opentunnel.app`, `arm64-v8a`, minSdk 24, target/compile SDK 35.
 Visible app name: **VPN Client Pro+** (`app_name`); the package/applicationId stays `com.opentunnel.app` and the
 permanent release keystore is unchanged so 0.4.0 installs as an in-place upgrade over 0.3.0 / 0.2.0 / 0.1.0.
+
+## What's new in 0.6.1
+
+- **Proxy mode for every protocol.** OpenVPN, OpenConnect, IKEv2, SSTP and
+  AmneziaWG now work in Proxy mode (local SOCKS5/HTTP, no VpnService TUN,
+  no VPN consent), joining Xray/V2Ray, Shadowsocks, WireGuard and SSH.
+  A SOCK_DGRAM socketpair replaces the TUN fd; the other end goes to the
+  bundled socks2tun bridge (`libsocks2tun.so`, Go + gVisor netstack, source
+  in `tools/socks2tun/`) which listens on 127.0.0.1 only and resolves
+  domain targets through the tunnel DNS. "Connected" is gated on the
+  bridge reporting READY, and the listening addresses are shown/logged.
+  - OpenVPN: OPENTUN hands OpenVPN the socketpair engine end (existing
+    SCM_RIGHTS path); PROTECTFD replies ok without protect() (no TUN);
+    PERSIST_TUN OPEN_BEFORE_CLOSE swaps in a fresh pair + bridge.
+  - OpenConnect: establishTun proxy branch from IPInfo; onSetupTun
+    re-hands a fresh pair + restarted bridge; onProtectSocket is a no-op.
+  - IKEv2: Charon BuilderAdapter establish/establishNoDns proxy branch
+    (BuilderCache snapshot), bridge hosted in the `:ikev2` process, mode
+    persisted as VpnProfile flag bit 6, ports via a descriptor file in
+    filesDir; protect() overridden to true in proxy mode.
+  - SSTP: vendored patched AAR (`app/libs/vpnprotocols-sstp-3.0.4-patched.aar`,
+    see `tools/sstp-patch/`) whose SharedBridge instantiates our capturing
+    VpnService.Builder subclass; establish() returns the socketpair engine
+    end and runs the bridge in the `:sstp` process. VPN mode delegates to
+    the real Builder unchanged.
+  - AmneziaWG: bypasses the GoBackend Java layer and calls the native
+    `awgTurnOn` directly on the socketpair (endpoint DNS resolved first);
+    stats from `awgGetConfig` rx/tx counters.
+  - Bridge listeners are always 127.0.0.1-only, even when the
+    "localhost only" setting is off (logged honestly at connect).
+  - Per-app split tunneling does not apply in proxy mode (nothing is
+    routed); traffic counters keep ticking for every engine.
+- Version 0.6.1 (code 17). APK grows by the ~7.3 MB bridge binary
+  (compressed in the APK).
+
+## What's new in 0.6.0
+
+- **IKEv2 section rewritten from scratch** on the vendored strongSwan
+  6.2.0 / Android 2.7.0 layer, following the official strongSwan Android
+  app flow exactly: profile written to strongSwan's DB, VpnStateService
+  bound for state callbacks, CharonVpnService started as a foreground
+  service with the official `_uuid`/`password` extras, disconnect via
+  VpnStateService.disconnect() + DISCONNECT_ACTION (charon deinit closes
+  the TUN, VPN key drops).
+- Root cause of the 0.5.9/0.5.10 hang found: the vendored VpnStateService
+  returned a plain LocalBinder, not the IVPNService AIDL stub the engine
+  calls, so registerCallback/getState/stopVPN silently no-oped — no
+  CONNECTING state ever reached the UI and disconnect never reached
+  Charon. LocalBinder now extends IVPNService.Stub and bridges state.
+- VPN key timing: upstream CharonVpnService established a blocking TUN
+  before connecting (leak prevention), taking the Android VPN key too
+  soon and leaving it up on failure. Removed; the key is now taken only
+  when charon establishes the TUN with the CHILD_SA up. Trade-off:
+  traffic is not blocked during the handshake.
+- Removed accumulated hacks: per-attempt :ikev2 process killing,
+  generation guards, grace-window polling, rebind restarts.
+- Editor options preserved and import-compatible: EAP, Certificate
+  (IKE_AUTH), EAP-TLS, CA certificate, client KeyChain cert, port,
+  IKE/ESP proposals, MTU, DNS, local/remote ID, excluded subnets.
+  Per-app split tunneling (allow/disallow selected apps) is now wired
+  through strongSwan's selected-apps support.
+- Tests: 279 JVM unit tests passing.
+
+## What's new in 0.5.10
+
+- **IKEv2 SIGKILL race fixed**: 0.5.9 killed the leftover `:ikev2` process
+  and bound the state service immediately, so Android could attach to the
+  dying process, Charon started in it, and the pending SIGKILL landed
+  mid-handshake (`REASON_SIGNALED status=9`, state service connected twice).
+  Now the old pid is waited out before binding (kill only ever happens
+  before bind, never against the current attempt), a state-service
+  reconnect in a new process restarts Charon there (bounded), a dead
+  binding is unbound/rebound, and pids are logged at each step.
+
+## What's new in 0.5.9
+
+- **IKEv2 engine replaced**: io.github.tim06:ikev2 1.1.3 (strongSwan 5.9.11,
+  NDK r20) removed. Its native charon crashed on Android 16 and strongSwan's
+  signal handler masked the crash as exit(1) (REASON_EXIT_SELF status=1,
+  no tombstone). Now vendored: strongSwan Android 2.7.0 Java layer
+  (app/src/main/java/org/strongswan, UI/managed-config stripped) + native
+  libraries built from official strongSwan 6.2.0 + OpenSSL 3.5.4 with
+  NDK r27d, arm64-v8a, 16 KB aligned, BYOD/TNC disabled
+  (see app/src/main/jniLibs/STRONGSWAN-PROVENANCE.txt; GPL-2.0-or-later).
+- Fresh `:ikev2` process per connect attempt (no charon re-init in a reused
+  process), trust-store reset before initiate, DNS servers space-joined.
 
 ## Build
 
@@ -18,6 +104,74 @@ export GRADLE_USER_HOME=/workspace/.gradle-home
 Release signing reads `/workspace/signing/opentunnel-keystore.properties`
 (override with `OPENTUNNEL_KEYSTORE_PROPERTIES` or `KEYSTORE_FILE`/`KEYSTORE_PASSWORD`/`KEY_ALIAS`/`KEY_PASSWORD`).
 Output: `app/build/outputs/apk/release/app-release.apk`.
+
+## What's new in 0.5.8
+
+- **IKEv2 early process exit (Android 16)** — the `:ikev2` process died
+  `REASON_EXIT_SELF status=1` within ~1s of CONNECTING, provider-independent
+  (two different servers, EAP and CA-imported profiles), sometimes after
+  IKE_SA_INIT was sent, sometimes before it (charon.log tail is buffered, so
+  the exact death point varies). Hardening applied: explicit strongSwan
+  profile defaults are now written to the DB row instead of nulls
+  (MTU 1400, NAT keepalive 20s, CRL/OCSP disabled flags, split-tunneling 0,
+  selected-apps disabled); port 500 is no longer written explicitly as
+  `connection.port` (it is the default and pinning it can interfere with
+  NAT-T float to 4500 — non-default ports still work); gateway hostnames are
+  lowercased (the gateway is the default remote ID checked against the
+  certificate SAN); the `:ikev2` process no longer initialises the profile
+  store / VPN manager (minimal init: strongSwan bootstrap + crash handler
+  only). Diagnostics: charon.log tail widened to 25 lines and the last
+  diagnostics (exit reason + charon tail, redacted) are persisted to
+  `files/ikev2_last_diag.txt`.
+
+## What's new in 0.5.7
+
+Device feedback on 0.5.6: OpenVPN XOR tunnel came up but passed no data; IKEv2 tap
+returned to the main page and stopped immediately.
+
+- **OpenVPN XOR data plane** — TUN builder now adds the def1 default route
+  (`0.0.0.0/1` + `128.0.0.0/1`) when no pushed route covers the default, respecting
+  explicit split tunnel (`route-nopull`, pull-filter ignoring redirect-gateway, or
+  configured include routes); pushed routes are normalised (host bits masked, v4+v6)
+  instead of dropped; DNS fallback (configured default, then 1.1.1.1/8.8.8.8) when
+  none is pushed/configured, and `dhcp-option` lines are inserted at the global
+  point before `<connection>` instead of EOF; `allowFamily(AF_INET)` for v4-only
+  tunnels, dummy `fd00::1/128` when IPv6 routes arrive without an IPv6 address;
+  `tun-mtu` at the global point and the TUN uses the negotiated IFCONFIG MTU;
+  `mssfix 1360` clamp added only when the config does not set mssfix.
+- **OpenVPN management** — PROTECTFD no longer blocks the management thread or
+  replies `ok` before `protect()` succeeds (async protect, `cancel` on
+  failure/timeout, orphan fds closed); TUN fd handoff is atomic under the
+  management lock, the local fd is closed only after a confirmed send and
+  `tunInterface` is nulled after handoff; the config tail
+  (management/dev/auth/tun-mtu/verb) is inserted at the global point before
+  `<connection>`, not EOF; scramble strip uses `^\s*scramble(\s|$)` so
+  tab-separated/bare scramble lines cannot survive as a second directive;
+  `verb >= 4` is kept while connecting and PUSH_REPLY / pushed routes / DNS /
+  bytecount summaries are logged.
+- **Xray-core v26.12.22 flat outbounds** — the core refuses nested
+  `settings.vnext[]` / `settings.servers[]`; VLESS/VMess/Trojan/Shadowsocks
+  (including SS2022 `2022-blake3-chacha20-poly1305` ss:// links) and SOCKS/HTTP
+  dialer + SSH SOCKS outbounds now emit flat `settings.address/port` beside
+  `id/password/method`. Multiplex moved to `settings.multiplex`
+  (`maxInnerConns`/`xudpMaxInnerConns`, VLESS/VMess only), the removed `h2`
+  transport is emitted as `xhttp`, and raw user JSON outbounds are migrated to
+  the flat form on adapt. WireGuard/socks/http inbounds, `dns.servers`,
+  routing and TUN shapes audited unchanged.
+- **IKEv2 no longer bounces silently** — `Throwable` is caught in the VpnManager
+  engine connect path and in Ikev2Engine service-connected/state/fail callbacks
+  (stack summary in the log); crash handler installed in the main process too
+  (`files/main_crash.txt`, plus `:ikev2`); last connect log/error persisted to
+  `files/last_connect_log.txt` and surfaced on the profile detail Log tab;
+  generation guard ignores stale states until Charon was started and a fresh
+  CONNECTING was seen, and cleanup cannot disconnect a newer attempt; 8 s grace
+  window (polling `getState()`) on DISCONNECTED after CONNECTING before failing,
+  with full charon diagnostics in the log/dialog instead of a truncating toast;
+  Charon starts only after VpnStateService is bound+connected (`bindService`
+  false fails immediately, 10 s bind timeout); Charon/VpnStateService manifest
+  declarations pinned in full; silent connect rejections now toast+log and the
+  detail page toasts all DISCONNECTED/ERROR messages; StrongSwanBootstrap records
+  its failure and IKEv2 fails fast with that reason.
 
 ## What's new in 0.5.5
 

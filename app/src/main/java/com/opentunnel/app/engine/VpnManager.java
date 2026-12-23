@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.VpnService;
 import android.os.Handler;
 import android.os.Looper;
+import android.widget.Toast;
 
 import androidx.core.content.ContextCompat;
 
@@ -68,7 +69,17 @@ public final class VpnManager {
     private volatile Status status = Status.DISCONNECTED;
     private volatile String activeProfileId = null;
     private volatile String activeProfileName = null;
-    private volatile String activeEngine = null; // "XRAY" (also SSH VPN via Xray TUN) | "XRAY_PROXY" | "SSH_PROXY" | "WIREGUARD" | "AMNEZIAWG" | "OPENVPN" | "OPENCONNECT" | "IKEV2" | "SSTP"
+    private volatile String activeEngine = null; // "XRAY" (also SSH VPN via Xray TUN) | "XRAY_PROXY" | "SSH_PROXY" | "WIREGUARD" | "AMNEZIAWG" | "AMNEZIAWG_PROXY" | "OPENVPN" | "OPENVPN_PROXY" | "OPENCONNECT" | "OPENCONNECT_PROXY" | "IKEV2" | "IKEV2_PROXY" | "SSTP" | "SSTP_PROXY"
+
+    /** Base engine tag without the _PROXY suffix ("" when none). */
+    private static String baseEngine(String engine) {
+        if (engine == null) return "";
+        return engine.endsWith("_PROXY") ? engine.substring(0, engine.length() - 6) : engine;
+    }
+
+    private boolean isActiveBase(String base) {
+        return base.equals(baseEngine(activeEngine));
+    }
     private volatile String lastMessage = "";
 
     private WireGuardEngine wgEngine;
@@ -78,6 +89,10 @@ public final class VpnManager {
     private SstpEngine sstpEngine;
     private boolean stopping = false;
     private String pendingConsentProfileId = null;
+    // Connect-attempt generation: callbacks/cleanup from an older attempt (or an
+    // older engine instance) must never disconnect or fail a newer attempt.
+    private final ConnectAttemptGuard attemptGuard = new ConnectAttemptGuard();
+    private volatile long attemptGen = 0L;
 
     // Proxy mode (Xray local SOCKS5/HTTP) listening addresses while connected
     private volatile String proxyListenSocks = null;
@@ -178,7 +193,8 @@ public final class VpnManager {
     }
 
     public boolean isProxyModeActive() {
-        return "XRAY_PROXY".equals(activeEngine) && status == Status.CONNECTED;
+        String e = activeEngine;
+        return e != null && e.endsWith("_PROXY") && status == Status.CONNECTED;
     }
 
     private void setState(Status st, String profileId, String message) {
@@ -200,6 +216,69 @@ public final class VpnManager {
         }
     }
 
+    /** Visible rejection: log + toast (never silently swallow a connect click). */
+    private void rejectVisibly(String profileId, String message) {
+        if (profileId != null) log(profileId, message);
+        main.post(() -> {
+            try {
+                Toast.makeText(appContext, message, Toast.LENGTH_LONG).show();
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Persisted last-connect log/error (survives process death; shown on detail)
+    // ------------------------------------------------------------------
+
+    public static final String LAST_CONNECT_LOG_FILE = "last_connect_log.txt";
+
+    public java.io.File lastConnectLogFile() {
+        return new java.io.File(appContext.getFilesDir(), LAST_CONNECT_LOG_FILE);
+    }
+
+    /** Persists the current per-profile log + terminal message to files/. */
+    public void persistLastConnectLog(String profileId, String message) {
+        if (profileId == null) return;
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append("profileId=").append(profileId).append('\n');
+            sb.append("time=").append(new java.util.Date()).append('\n');
+            sb.append("status=").append(status).append('\n');
+            sb.append("message=").append(message == null ? "" : message).append('\n');
+            sb.append("--- log ---\n");
+            for (String line : getLogs(profileId)) sb.append(line).append('\n');
+            String crash = Ikev2CrashLog.tail(appContext, 20);
+            if (!crash.isEmpty()) sb.append("ikev2_crash.txt: ").append(crash).append('\n');
+            String mainCrash = Ikev2CrashLog.mainTail(appContext, 20);
+            if (!mainCrash.isEmpty()) sb.append("main_crash.txt: ").append(mainCrash).append('\n');
+            java.io.File f = lastConnectLogFile();
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f, false)) {
+                out.write(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.flush();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Persisted last-connect log text for a profile, or "" when none/other profile. */
+    public String persistedLastConnectLog(String profileId) {
+        try {
+            java.io.File f = lastConnectLogFile();
+            if (!f.exists() || f.length() == 0) return "";
+            byte[] buf = new byte[(int) Math.min(f.length(), 65536)];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                int n = in.read(buf);
+                if (n <= 0) return "";
+                String text = new String(buf, 0, n, java.nio.charset.StandardCharsets.UTF_8);
+                if (profileId != null && !text.startsWith("profileId=" + profileId + "\n")) return "";
+                return text;
+            }
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     // ------------------------------------------------------------------
     // Connect / disconnect
     // ------------------------------------------------------------------
@@ -212,10 +291,18 @@ public final class VpnManager {
     public void connect(Activity activity, String profileId) {
         ProfileStore store = ProfileStore.get(appContext);
         final Profile p = store.get(profileId);
-        if (p == null) return;
+        if (p == null) {
+            rejectVisibly(profileId, "Cannot connect: profile not found");
+            setState(Status.ERROR, profileId, "Profile not found");
+            return;
+        }
 
         if (status == Status.CONNECTING || status == Status.CONNECTED) {
-            if (profileId.equals(activeProfileId)) return; // already connected/connecting
+            if (profileId.equals(activeProfileId)) {
+                rejectVisibly(profileId, "Already " + status.name().toLowerCase(java.util.Locale.ROOT)
+                        + " — ignoring duplicate connect tap");
+                return;
+            }
             // Switching profiles: disconnect current engine first, then reconnect.
             disconnect();
             main.postDelayed(() -> connect(activity, profileId), 350);
@@ -247,19 +334,10 @@ public final class VpnManager {
         }
 
         GlobalSettings settings = Prefs.getSettings(appContext);
-        if (settings.isProxyMode() && p.protocol != Profile.Protocol.XRAY && p.protocol != Profile.Protocol.SSH
-                && p.protocol != Profile.Protocol.SHADOWSOCKS && p.protocol != Profile.Protocol.WIREGUARD) {
-            clearLogForConnect(profileId);
-            activeProfileId = null;
-            activeProfileName = p.displayName();
-            String msg = proxyModeUnsupportedMessage(p);
-            log(profileId, msg);
-            // TUN-only protocols are never faked in Proxy mode.
-            setState(Status.DISCONNECTED, profileId, msg);
-            return;
-        }
         if (settings.isProxyMode()) {
-            // Proxy mode runs Xray without VpnService/TUN, so no VPN consent dialog is needed.
+            // Proxy mode (0.6.1: every protocol) runs without a VpnService
+            // TUN — Xray/SSH natively, the TUN-only engines via a socketpair
+            // + socks2tun bridge — so no VPN consent dialog is needed.
             connectGranted(profileId);
             return;
         }
@@ -300,8 +378,18 @@ public final class VpnManager {
     public void connectGranted(final String profileId) {
         final ProfileStore store = ProfileStore.get(appContext);
         final Profile p = store.get(profileId);
-        if (p == null) return;
-        if (status == Status.CONNECTING || status == Status.CONNECTED) return;
+        if (p == null) {
+            rejectVisibly(profileId, "Cannot connect: profile not found");
+            setState(Status.ERROR, profileId, "Profile not found");
+            return;
+        }
+        if (status == Status.CONNECTING || status == Status.CONNECTED) {
+            rejectVisibly(profileId, "Already " + status.name().toLowerCase(java.util.Locale.ROOT)
+                    + " (" + activeProfileName + ") — ignoring connect request");
+            return;
+        }
+        final long gen = attemptGuard.begin();
+        attemptGen = gen;
 
         String error = p.validate();
         if (error != null) {
@@ -313,13 +401,10 @@ public final class VpnManager {
 
         GlobalSettings settings = Prefs.getSettings(appContext);
         boolean proxyMode = settings.isProxyMode();
-        if (proxyMode && p.protocol != Profile.Protocol.XRAY && p.protocol != Profile.Protocol.SSH
-                && p.protocol != Profile.Protocol.SHADOWSOCKS && p.protocol != Profile.Protocol.WIREGUARD) {
-            log(profileId, proxyModeUnsupportedMessage(p));
-            activeProfileName = p.displayName();
-            setState(Status.DISCONNECTED, profileId, "Proxy mode is supported by Xray/V2Ray, Shadowsocks, WireGuard and SSH only");
-            return;
-        }
+        final Socks2TunBridge.Descriptor proxyDescriptor = proxyMode
+                ? new Socks2TunBridge.Descriptor(true, settings.proxySocksPort,
+                        settings.proxyHttpPort, settings.proxyLocalhostOnly)
+                : null;
 
         clearingLog(profileId);
         Prefs.setLastProfileId(appContext, profileId);
@@ -391,7 +476,7 @@ public final class VpnManager {
                         setState(Status.CONNECTED, profileId, "Connected (SSH proxy mode)");
                         startTicking();
                     });
-                } catch (Exception e) {
+                } catch (Throwable e) {
                     final String msg = describe(e);
                     main.post(() -> {
                         if (!"SSH_PROXY".equals(activeEngine) || !profileId.equals(activeProfileId)) return;
@@ -438,21 +523,31 @@ public final class VpnManager {
                             main.post(() -> handleEngineError(profileId, message));
                         }
                     });
-                } catch (Exception e) {
-                    final String msg = WireGuardEngine.describeError(e);
+                } catch (Throwable e) {
+                    final String msg = e instanceof Exception
+                            ? WireGuardEngine.describeError((Exception) e)
+                            : Ikev2CrashLog.stackSummary(e);
                     main.post(() -> handleEngineError(profileId, msg));
                 }
             });
         } else if (p.protocol == Profile.Protocol.OPENVPN) {
-            activeEngine = "OPENVPN";
+            activeEngine = proxyMode ? "OPENVPN_PROXY" : "OPENVPN";
             String obfs = OpenVpnObfs.mode(p);
             log(profileId, "Engine: OpenVPN 2.7 (libopenvpn-xor.so)"
                     + (OpenVpnObfs.MODE_XOR.equals(obfs) ? " — XOR scramble active" : "")
                     + (OpenVpnXorEngine.usesObfs(p) ? " + " + OpenVpnObfs.mode(p).toLowerCase(java.util.Locale.ROOT) + " via obfs4proxy" : "")
                     + (OpenVpnConfigBuilder.hasUserPasswordAuth(p) ? " — auth-user-pass via management" : ""));
+            if (proxyMode) {
+                log(profileId, "Proxy mode (OpenVPN): socketpair + socks2tun bridge — local SOCKS5/HTTP on 127.0.0.1:"
+                        + settings.proxySocksPort + "/" + settings.proxyHttpPort + " (no VpnService TUN/consent)");
+            }
             Intent i = new Intent(appContext, OpenVpnXorVpnService.class);
             i.setAction(OpenVpnXorVpnService.ACTION_START);
             i.putExtra(OpenVpnXorVpnService.EXTRA_PROFILE_ID, profileId);
+            i.putExtra(OpenVpnXorVpnService.EXTRA_PROXY_MODE, proxyMode);
+            i.putExtra(OpenVpnXorVpnService.EXTRA_SOCKS_PORT, settings.proxySocksPort);
+            i.putExtra(OpenVpnXorVpnService.EXTRA_HTTP_PORT, settings.proxyHttpPort);
+            i.putExtra(OpenVpnXorVpnService.EXTRA_LOCALHOST_ONLY, settings.proxyLocalhostOnly);
             try {
                 ContextCompat.startForegroundService(appContext, i);
             } catch (Exception e) {
@@ -461,13 +556,15 @@ public final class VpnManager {
                 setState(Status.ERROR, profileId, "Could not start OpenVPN service");
             }
         } else if (p.protocol == Profile.Protocol.AMNEZIAWG) {
-            activeEngine = "AMNEZIAWG";
-            log(profileId, "Engine: AmneziaWG (libawg-go.so, AmneziaWG Android tunnel)");
+            activeEngine = proxyMode ? "AMNEZIAWG_PROXY" : "AMNEZIAWG";
+            log(profileId, "Engine: AmneziaWG (libawg-go.so, AmneziaWG Android tunnel)"
+                    + (proxyMode ? " — proxy mode: native awgTurnOn on a socketpair + socks2tun bridge, local SOCKS5/HTTP on 127.0.0.1:"
+                            + settings.proxySocksPort + "/" + settings.proxyHttpPort + " (no VpnService TUN/consent)" : ""));
             if (amneziaEngine == null) amneziaEngine = new AmneziaWgEngine(appContext);
             final AmneziaWgEngine engine = amneziaEngine;
             engineExec.execute(() -> {
                 try {
-                    engine.connect(p, new AmneziaWgEngine.Callback() {
+                    AmneziaWgEngine.Callback awgCallback = new AmneziaWgEngine.Callback() {
                         @Override
                         public void onConnected() {
                             main.post(() -> handleAmneziaConnected(profileId));
@@ -482,94 +579,138 @@ public final class VpnManager {
                         public void onError(String message) {
                             main.post(() -> handleEngineError(profileId, message));
                         }
-                    });
-                } catch (Exception e) {
-                    final String msg = AmneziaWgEngine.describeError(e);
+
+                        @Override
+                        public void onProxyReady(String socksUrl, String httpUrl) {
+                            main.post(() -> applyProxyReady(profileId, socksUrl, httpUrl));
+                        }
+
+                        @Override
+                        public void onLog(String message) {
+                            log(profileId, message);
+                        }
+                    };
+                    if (proxyMode) {
+                        engine.connectProxy(p, proxyDescriptor, awgCallback);
+                    } else {
+                        engine.connect(p, awgCallback);
+                    }
+                } catch (Throwable e) {
+                    final String msg = e instanceof Exception
+                            ? AmneziaWgEngine.describeError((Exception) e)
+                            : Ikev2CrashLog.stackSummary(e);
                     main.post(() -> handleEngineError(profileId, msg));
                 }
             });
         } else if (p.protocol == Profile.Protocol.IKEV2) {
-            activeEngine = "IKEV2";
-            String effIkeSplit = GlobalSettings.effectiveSplitMode(p, settings);
-            if (!"OFF".equals(effIkeSplit)) {
-                log(profileId, "Note: IKEv2 engine (strongSwan 1.1.3 wrapper) does not expose per-app split tunneling — split rule "
-                        + effIkeSplit + " (" + GlobalSettings.effectiveSplitApps(p, settings).size()
-                        + " apps) cannot be applied; connecting as full tunnel");
+            activeEngine = proxyMode ? "IKEV2_PROXY" : "IKEV2";
+            if (proxyMode) {
+                log(profileId, "Proxy mode (IKEv2): socketpair + socks2tun bridge in the :ikev2 process — local SOCKS5/HTTP on 127.0.0.1:"
+                        + settings.proxySocksPort + "/" + settings.proxyHttpPort + " (no VpnService TUN/consent)");
             }
+            final String effIkeSplit = GlobalSettings.effectiveSplitMode(p, settings);
+            final java.util.List<String> effIkeSplitApps =
+                    GlobalSettings.effectiveSplitApps(p, settings);
+            final Ikev2Engine[] engineRef = new Ikev2Engine[1];
             final Ikev2Engine engine = new Ikev2Engine(appContext, new EngineCallback() {
                 @Override
                 public void onConnected() {
-                    main.post(() -> onLibraryEngineConnected("IKEV2", profileId, "IKEv2"));
+                    main.post(() -> onLibraryEngineConnected("IKEV2", profileId, "IKEv2", gen, engineRef[0]));
                 }
 
                 @Override
                 public void onDisconnected(String message) {
-                    main.post(() -> onLibraryEngineDisconnected("IKEV2", profileId, message));
+                    main.post(() -> onLibraryEngineDisconnected("IKEV2", profileId, message, gen, engineRef[0]));
                 }
 
                 @Override
                 public void onError(String message) {
-                    main.post(() -> onLibraryEngineError("IKEV2", profileId, message));
+                    main.post(() -> onLibraryEngineError("IKEV2", profileId, message, gen, engineRef[0]));
                 }
 
                 @Override
                 public void onLog(String message) {
                     log(profileId, message);
                 }
+
+                @Override
+                public void onProxyReady(String socksUrl, String httpUrl) {
+                    main.post(() -> applyProxyReady(profileId, socksUrl, httpUrl));
+                }
             });
+            engineRef[0] = engine;
             ikev2Engine = engine;
             engineExec.execute(() -> {
                 try {
-                    engine.connect(p);
-                } catch (Exception e) {
-                    final String msg = describe(e);
-                    main.post(() -> handleEngineError(profileId, msg));
+                    engine.connect(p, effIkeSplit, effIkeSplitApps, proxyDescriptor);
+                } catch (Throwable t) {
+                    final String msg = "IKEv2 connect failed: " + Ikev2CrashLog.stackSummary(t);
+                    log(profileId, "ERROR: " + msg);
+                    main.post(() -> onLibraryEngineError("IKEV2", profileId, msg, gen, engine));
                 }
             });
         } else if (p.protocol == Profile.Protocol.SSTP) {
-            activeEngine = "SSTP";
+            activeEngine = proxyMode ? "SSTP_PROXY" : "SSTP";
+            if (proxyMode) {
+                log(profileId, "Proxy mode (SSTP): socketpair + socks2tun bridge in the :sstp process — local SOCKS5/HTTP on 127.0.0.1:"
+                        + settings.proxySocksPort + "/" + settings.proxyHttpPort + " (no VpnService TUN/consent)");
+            }
             String effSstpSplit = GlobalSettings.effectiveSplitMode(p, settings);
             if ("DISALLOW".equals(effSstpSplit)) {
                 log(profileId, "Note: SSTP engine supports an allow-list of apps only; DISALLOW split mode is applied as full tunnel");
             } else if ("ALLOW".equals(effSstpSplit)) {
                 log(profileId, "SSTP split tunnel allow-list: " + GlobalSettings.effectiveSplitApps(p, settings).size() + " app(s)");
             }
+            final SstpEngine[] sstpRef = new SstpEngine[1];
             final SstpEngine engine = new SstpEngine(appContext, new EngineCallback() {
                 @Override
                 public void onConnected() {
-                    main.post(() -> onLibraryEngineConnected("SSTP", profileId, "SSTP"));
+                    main.post(() -> onLibraryEngineConnected("SSTP", profileId, "SSTP", gen, sstpRef[0]));
                 }
 
                 @Override
                 public void onDisconnected(String message) {
-                    main.post(() -> onLibraryEngineDisconnected("SSTP", profileId, message));
+                    main.post(() -> onLibraryEngineDisconnected("SSTP", profileId, message, gen, sstpRef[0]));
                 }
 
                 @Override
                 public void onError(String message) {
-                    main.post(() -> onLibraryEngineError("SSTP", profileId, message));
+                    main.post(() -> onLibraryEngineError("SSTP", profileId, message, gen, sstpRef[0]));
                 }
 
                 @Override
                 public void onLog(String message) {
                     log(profileId, message);
                 }
+
+                @Override
+                public void onProxyReady(String socksUrl, String httpUrl) {
+                    main.post(() -> applyProxyReady(profileId, socksUrl, httpUrl));
+                }
             });
+            sstpRef[0] = engine;
             sstpEngine = engine;
             engineExec.execute(() -> {
                 try {
-                    engine.connect(p);
-                } catch (Exception e) {
-                    final String msg = describe(e);
-                    main.post(() -> handleEngineError(profileId, msg));
+                    engine.connect(p, proxyDescriptor);
+                } catch (Throwable t) {
+                    final String msg = "SSTP connect failed: " + Ikev2CrashLog.stackSummary(t);
+                    log(profileId, "ERROR: " + msg);
+                    main.post(() -> onLibraryEngineError("SSTP", profileId, msg, gen, engine));
                 }
             });
         } else if (p.protocol == Profile.Protocol.OPENCONNECT) {
-            activeEngine = "OPENCONNECT";
-            log(profileId, "Engine: OpenConnect (libopenconnect.so JNI)");
+            activeEngine = proxyMode ? "OPENCONNECT_PROXY" : "OPENCONNECT";
+            log(profileId, "Engine: OpenConnect (libopenconnect.so JNI)"
+                    + (proxyMode ? " — proxy mode: socketpair + socks2tun bridge, local SOCKS5/HTTP on 127.0.0.1:"
+                            + settings.proxySocksPort + "/" + settings.proxyHttpPort + " (no VpnService TUN/consent)" : ""));
             Intent i = new Intent(appContext, OpenConnectVpnService.class);
             i.setAction(OpenConnectVpnService.ACTION_START);
             i.putExtra(OpenConnectVpnService.EXTRA_PROFILE_ID, profileId);
+            i.putExtra(OpenConnectVpnService.EXTRA_PROXY_MODE, proxyMode);
+            i.putExtra(OpenConnectVpnService.EXTRA_SOCKS_PORT, settings.proxySocksPort);
+            i.putExtra(OpenConnectVpnService.EXTRA_HTTP_PORT, settings.proxyHttpPort);
+            i.putExtra(OpenConnectVpnService.EXTRA_LOCALHOST_ONLY, settings.proxyLocalhostOnly);
             try {
                 ContextCompat.startForegroundService(appContext, i);
             } catch (Exception e) {
@@ -580,56 +721,99 @@ public final class VpnManager {
         }
     }
 
-    private static String describe(Exception e) {
+    private static String describe(Throwable e) {
+        if (e == null) return "unknown error";
         String m = e.getMessage();
         return m == null || m.isEmpty() ? e.getClass().getSimpleName() : m;
     }
 
-    /** Honest Proxy-mode rejection message for protocols without a proxy-mode engine. */
-    private static String proxyModeUnsupportedMessage(Profile p) {
-        if (p.protocol == Profile.Protocol.AMNEZIAWG) {
-            return "AmneziaWG is not supported in Proxy mode (Xray-core's standard wireguard outbound lacks the AWG obfuscation parameters Jc/Jmin/Jmax/S1/S2/H1-H4); switch to VPN mode to use AmneziaWG";
-        }
-        return "Proxy mode is supported by Xray/V2Ray, Shadowsocks, WireGuard and SSH; switch to VPN mode to use " + p.protocol.title;
+    /**
+     * Called when a socks2tun bridge reports READY (OpenVPN/OpenConnect
+     * services directly; IKEv2/SSTP/AmneziaWG via their engine callbacks).
+     * Records the listening addresses; CONNECTED itself is still gated on
+     * the engine reporting its tunnel up, which only happens after READY.
+     */
+    public void onProxyBridgeReady(final String profileId, final String socksUrl, final String httpUrl) {
+        main.post(() -> applyProxyReady(profileId, socksUrl, httpUrl));
     }
 
-    private void onLibraryEngineConnected(String engineTag, String profileId, String label) {
+    private void applyProxyReady(String profileId, String socksUrl, String httpUrl) {
+        String e = activeEngine;
+        if (e == null || !e.endsWith("_PROXY") || !profileId.equals(activeProfileId)) return;
+        proxyListenSocks = socksUrl;
+        proxyListenHttp = httpUrl;
+        log(profileId, "Proxy bridge listening on " + socksUrl + " (SOCKS5) and " + httpUrl + " (HTTP)");
+    }
+
+    private boolean isStaleAttempt(String engineTag, String profileId, long gen, Object engine) {
+        if (!attemptGuard.isCurrent(gen)) return true;
+        if (!engineTag.equals(baseEngine(activeEngine)) || !profileId.equals(activeProfileId)) return true;
+        if ("IKEV2".equals(engineTag) && engine != null && engine != ikev2Engine) return true;
+        if ("SSTP".equals(engineTag) && engine != null && engine != sstpEngine) return true;
+        return false;
+    }
+
+    private void onLibraryEngineConnected(String engineTag, String profileId, String label,
+                                          long gen, Object engine) {
         if (stopping) return;
-        if (!engineTag.equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+        if (isStaleAttempt(engineTag, profileId, gen, engine)) {
+            log(profileId, engineTag + " connected callback from a stale attempt — ignoring");
+            return;
+        }
         if (status == Status.CONNECTED) return;
         sessionStartMs = System.currentTimeMillis();
-        log(profileId, label + " tunnel is up");
-        setState(Status.CONNECTED, profileId, "Connected");
+        boolean proxy = activeEngine != null && activeEngine.endsWith("_PROXY");
+        log(profileId, label + (proxy ? " proxy tunnel is up — listening on "
+                + proxyListenSocks + " (SOCKS5) and " + proxyListenHttp + " (HTTP)" : " tunnel is up"));
+        setState(Status.CONNECTED, profileId, proxy ? "Connected (proxy mode)" : "Connected");
         startTicking();
     }
 
-    private void onLibraryEngineDisconnected(String engineTag, String profileId, String message) {
+    private void onLibraryEngineDisconnected(String engineTag, String profileId, String message,
+                                             long gen, Object engine) {
         if (stopping) return;
-        if (!engineTag.equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+        if (isStaleAttempt(engineTag, profileId, gen, engine)) {
+            log(profileId, engineTag + " disconnected callback from a stale attempt — ignoring: " + message);
+            return;
+        }
         log(profileId, message);
-        cleanupLibraryEngine(engineTag);
+        cleanupLibraryEngine(engineTag, engine);
         activeEngine = null;
         finishSessionAndSetState(Status.ERROR, profileId, message);
         maybeRetry(profileId);
     }
 
-    private void onLibraryEngineError(String engineTag, String profileId, String message) {
-        if (!engineTag.equals(activeEngine) || !profileId.equals(activeProfileId)) return;
-        cleanupLibraryEngine(engineTag);
+    private void onLibraryEngineError(String engineTag, String profileId, String message,
+                                      long gen, Object engine) {
+        if (isStaleAttempt(engineTag, profileId, gen, engine)) {
+            log(profileId, engineTag + " error from a stale attempt — ignoring: " + message);
+            return;
+        }
+        cleanupLibraryEngine(engineTag, engine);
         handleEngineError(profileId, message);
     }
 
-    /** Releases the engine instance (AIDL binding / poll timer) after a failure or drop. */
-    private void cleanupLibraryEngine(String engineTag) {
+    /**
+     * Releases the engine instance after a failure/drop — but only when it is still
+     * the current engine, so cleanup of an old attempt cannot disconnect a newer one.
+     */
+    private void cleanupLibraryEngine(String engineTag, Object engine) {
         try {
             if ("IKEV2".equals(engineTag)) {
-                if (ikev2Engine != null) ikev2Engine.disconnect();
-                ikev2Engine = null;
+                if (ikev2Engine != null && (engine == null || engine == ikev2Engine)) {
+                    ikev2Engine.disconnect();
+                    ikev2Engine = null;
+                }
             } else if ("SSTP".equals(engineTag)) {
-                if (sstpEngine != null) sstpEngine.disconnect();
-                sstpEngine = null;
+                if (sstpEngine != null && (engine == null || engine == sstpEngine)) {
+                    sstpEngine.disconnect();
+                    sstpEngine = null;
+                }
             }
-        } catch (Exception ignored) {
+        } catch (Throwable t) {
+            if (activeProfileId != null) {
+                log(activeProfileId, engineTag + " cleanup warning: " + Ikev2CrashLog.stackSummary(t));
+            }
         }
     }
 
@@ -652,17 +836,20 @@ public final class VpnManager {
     }
 
     private void handleAmneziaConnected(String profileId) {
-        if (!"AMNEZIAWG".equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+        if (!isActiveBase("AMNEZIAWG") || !profileId.equals(activeProfileId)) return;
         if (status == Status.CONNECTED) return;
         if (stopping) return;
         sessionStartMs = System.currentTimeMillis();
-        log(profileId, "AmneziaWG tunnel is up");
-        setState(Status.CONNECTED, profileId, "Connected");
+        boolean proxy = "AMNEZIAWG_PROXY".equals(activeEngine);
+        log(profileId, proxy ? "AmneziaWG proxy tunnel is up — listening on "
+                + proxyListenSocks + " (SOCKS5) and " + proxyListenHttp + " (HTTP)"
+                : "AmneziaWG tunnel is up");
+        setState(Status.CONNECTED, profileId, proxy ? "Connected (proxy mode)" : "Connected");
         startTicking();
     }
 
     private void handleAmneziaUnexpectedDown(String profileId) {
-        if (!"AMNEZIAWG".equals(activeEngine) || stopping) return;
+        if (!isActiveBase("AMNEZIAWG") || stopping) return;
         log(profileId, "AmneziaWG tunnel went down unexpectedly");
         activeEngine = null;
         finishSessionAndSetState(Status.ERROR, profileId, "AmneziaWG tunnel went down");
@@ -674,6 +861,7 @@ public final class VpnManager {
         activeEngine = null;
         log(profileId, "ERROR: " + message);
         finishSessionAndSetState(Status.ERROR, profileId, message);
+        persistLastConnectLog(profileId, message);
         // Never auto-retry when the user denied VPN consent; that needs user interaction.
         if (message != null && message.toLowerCase().contains("permission")) return;
         maybeRetry(profileId);
@@ -749,11 +937,14 @@ public final class VpnManager {
     /** Called by OpenVpnXorVpnService when OpenVPN reports STATE CONNECTED. */
     public void onOpenVpnConnected(final String profileId) {
         main.post(() -> {
-            if (!"OPENVPN".equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+            if (!isActiveBase("OPENVPN") || !profileId.equals(activeProfileId)) return;
             if (stopping) return;
             sessionStartMs = System.currentTimeMillis();
-            log(profileId, "OpenVPN tunnel is up");
-            setState(Status.CONNECTED, profileId, "Connected");
+            boolean proxy = "OPENVPN_PROXY".equals(activeEngine);
+            log(profileId, proxy ? "OpenVPN proxy tunnel is up — listening on "
+                    + proxyListenSocks + " (SOCKS5) and " + proxyListenHttp + " (HTTP)"
+                    : "OpenVPN tunnel is up");
+            setState(Status.CONNECTED, profileId, proxy ? "Connected (proxy mode)" : "Connected");
             startTicking();
         });
     }
@@ -761,7 +952,7 @@ public final class VpnManager {
     /** Called by OpenVpnXorVpnService after the OpenVPN process stopped. */
     public void onOpenVpnStopped(final String profileId) {
         main.post(() -> {
-            if (!"OPENVPN".equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+            if (!isActiveBase("OPENVPN") || !profileId.equals(activeProfileId)) return;
             activeEngine = null;
             finishSessionAndSetState(Status.DISCONNECTED, profileId, "Disconnected");
         });
@@ -770,7 +961,7 @@ public final class VpnManager {
     /** Called by OpenVpnXorVpnService on startup/auth failure. */
     public void onOpenVpnError(final String profileId, final String message) {
         main.post(() -> {
-            if (!"OPENVPN".equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+            if (!isActiveBase("OPENVPN") || !profileId.equals(activeProfileId)) return;
             activeEngine = null;
             finishSessionAndSetState(Status.ERROR, profileId, message);
             maybeRetry(profileId);
@@ -780,11 +971,14 @@ public final class VpnManager {
     /** Called by OpenConnectVpnService when the OpenConnect tunnel is up. */
     public void onOpenConnectConnected(final String profileId) {
         main.post(() -> {
-            if (!"OPENCONNECT".equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+            if (!isActiveBase("OPENCONNECT") || !profileId.equals(activeProfileId)) return;
             if (stopping) return;
             sessionStartMs = System.currentTimeMillis();
-            log(profileId, "OpenConnect tunnel is up");
-            setState(Status.CONNECTED, profileId, "Connected");
+            boolean proxy = "OPENCONNECT_PROXY".equals(activeEngine);
+            log(profileId, proxy ? "OpenConnect proxy tunnel is up — listening on "
+                    + proxyListenSocks + " (SOCKS5) and " + proxyListenHttp + " (HTTP)"
+                    : "OpenConnect tunnel is up");
+            setState(Status.CONNECTED, profileId, proxy ? "Connected (proxy mode)" : "Connected");
             startTicking();
         });
     }
@@ -792,7 +986,7 @@ public final class VpnManager {
     /** Called by OpenConnectVpnService after the OpenConnect session ended. */
     public void onOpenConnectStopped(final String profileId) {
         main.post(() -> {
-            if (!"OPENCONNECT".equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+            if (!isActiveBase("OPENCONNECT") || !profileId.equals(activeProfileId)) return;
             activeEngine = null;
             finishSessionAndSetState(Status.DISCONNECTED, profileId, "Disconnected");
         });
@@ -801,7 +995,7 @@ public final class VpnManager {
     /** Called by OpenConnectVpnService on startup/auth failure. */
     public void onOpenConnectError(final String profileId, final String message) {
         main.post(() -> {
-            if (!"OPENCONNECT".equals(activeEngine) || !profileId.equals(activeProfileId)) return;
+            if (!isActiveBase("OPENCONNECT") || !profileId.equals(activeProfileId)) return;
             activeEngine = null;
             finishSessionAndSetState(Status.ERROR, profileId, message);
             maybeRetry(profileId);
@@ -814,14 +1008,20 @@ public final class VpnManager {
         proxyListenSocks = null;
         proxyListenHttp = null;
         setState(st, profileId, message);
+        if (st == Status.ERROR) persistLastConnectLog(profileId, message);
     }
 
     public void disconnect() {
-        String engine = activeEngine;
+        String engine = baseEngine(activeEngine);
+        // XRAY_PROXY / SSH_PROXY keep their dedicated branches below.
+        if ("XRAY_PROXY".equals(activeEngine) || "SSH_PROXY".equals(activeEngine)) {
+            engine = activeEngine;
+        }
         String id = activeProfileId;
         if (engine == null && status == Status.DISCONNECTED) return;
         if (id != null) log(id, "Disconnecting");
         stopping = true;
+        attemptGuard.invalidate();
         if ("XRAY_PROXY".equals(engine)) {
             Intent stop = new Intent(appContext, XrayProxyService.class);
             stop.setAction(XrayProxyService.ACTION_STOP);
@@ -896,7 +1096,7 @@ public final class VpnManager {
                     log(id, "AmneziaWG stop warning: " + AmneziaWgEngine.describeError(e));
                 }
                 main.post(() -> {
-                    if ("AMNEZIAWG".equals(activeEngine)) activeEngine = null;
+                    if (isActiveBase("AMNEZIAWG")) activeEngine = null;
                     if (status != Status.DISCONNECTED || activeEngine != null) {
                         stopTicking();
                         finalizeSession();
@@ -925,8 +1125,8 @@ public final class VpnManager {
         } else if ("IKEV2".equals(engine)) {
             try {
                 if (ikev2Engine != null) ikev2Engine.disconnect();
-            } catch (Exception e) {
-                log(id, "IKEv2 stop warning: " + e.getMessage());
+            } catch (Throwable e) {
+                log(id, "IKEv2 stop warning: " + Ikev2CrashLog.stackSummary(e));
             }
             ikev2Engine = null;
             activeEngine = null;
@@ -936,8 +1136,8 @@ public final class VpnManager {
         } else if ("SSTP".equals(engine)) {
             try {
                 if (sstpEngine != null) sstpEngine.disconnect();
-            } catch (Exception e) {
-                log(id, "SSTP stop warning: " + e.getMessage());
+            } catch (Throwable e) {
+                log(id, "SSTP stop warning: " + Ikev2CrashLog.stackSummary(e));
             }
             sstpEngine = null;
             activeEngine = null;
@@ -1010,7 +1210,8 @@ public final class VpnManager {
         @Override
         public void run() {
             if (!ticking || status != Status.CONNECTED) return;
-            final String engine = activeEngine;
+            final String engine = "XRAY_PROXY".equals(activeEngine) || "SSH_PROXY".equals(activeEngine)
+                    ? activeEngine : baseEngine(activeEngine);
             final String id = activeProfileId;
             if ("XRAY".equals(engine)) {
                 final XrayVpnService svc = XrayVpnService.current;

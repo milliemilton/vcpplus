@@ -127,7 +127,8 @@ public class SshTunnelTest {
         JSONObject proxy = outbounds.getJSONObject(0);
         assertEquals("proxy", proxy.getString("tag"));
         assertEquals("socks", proxy.getString("protocol"));
-        JSONObject server = proxy.getJSONObject("settings").getJSONArray("servers").getJSONObject(0);
+        JSONObject server = proxy.getJSONObject("settings");
+        assertFalse(server.has("servers"));
         assertEquals("127.0.0.1", server.getString("address"));
         assertEquals(39001, server.getInt("port"));
 

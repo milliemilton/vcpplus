@@ -44,7 +44,7 @@ public class OpenVpnXorEngineTest {
         p.ovpnScrambleMethod = "xormask";
         p.ovpnObfsPassword = "secret";
         String cfg = OpenVpnXorEngine.buildConfigText(p, "com.opentunnel.app", null, "/tmp/m.sock", 0);
-        assertTrue(cfg.contains("scramble xormask secret\n"));
+        assertTrue(cfg.contains("scramble xormask \"secret\"\n"));
         assertFalse(cfg.contains("scramble reverse oldpass"));
         assertEquals(1, countOccurrences(cfg, "scramble "));
     }
@@ -56,7 +56,7 @@ public class OpenVpnXorEngineTest {
         p.ovpnScrambleMethod = "obfuscate";
         p.ovpnObfsPassword = "hunter2";
         String cfg = OpenVpnXorEngine.buildConfigText(p, "com.opentunnel.app", null, "/tmp/m.sock", 0);
-        assertTrue(cfg.contains("scramble obfuscate hunter2\n"));
+        assertTrue(cfg.contains("scramble obfuscate \"hunter2\"\n"));
         assertTrue(OpenVpnXorEngine.usesObfs(p) == false);
     }
 

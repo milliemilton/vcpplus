@@ -1,0 +1,9 @@
+IKEv2 native libraries (libandroidbridge.so, libcharon.so, libipsec.so,
+libstrongswan.so, arm64-v8a) built 2026-12-23 from official strongSwan
+6.2.0 release tarball (download.strongswan.org, SHA-256
+d67e527b9d5c4293e5f018e58736e2617f51a2c1761665ca1b6ff34cf3a0421c)
+with the Android frontend (libandroidbridge + Java layer) from git tag
+android-2.7.0, OpenSSL 3.5.4 static libcrypto, Android NDK r27d,
+APP_PLATFORM android-23, BYOD/TNC plugins disabled, 16 KB page aligned.
+Replaces io.github.tim06:ikev2 1.1.3 (strongSwan 5.9.11, NDK r20).
+strongSwan is GPL-2.0-or-later; see STRONGSWAN-LICENSE.txt.

@@ -2286,9 +2286,51 @@
                             android:inputType="number" />
 
                         <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="IKE port (optional, default 500/4500)" />
+
+                        <EditText
+                            android:id="@+id/et_ikev2_port"
+                            style="@style/FieldValue"
+                            android:layout_width="120dp"
+                            android:layout_height="wrap_content"
+                            android:hint="500"
+                            android:inputType="number" />
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="IKE proposal (optional)" />
+
+                        <EditText
+                            android:id="@+id/et_ikev2_ike_proposal"
+                            style="@style/FieldValue"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Written to strongSwan VpnProfile: setLocalId, setRemoteId, setExcludedSubnets, setMTU. The bundled strongSwan wrapper verifies the server certificate by default and exposes no separate strict-cert toggle."
+                            android:hint="e.g. aes256-sha256-modp2048"
+                            android:inputType="textNoSuggestions" />
+
+                        <TextView
+                            style="@style/FieldLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="ESP proposal (optional)" />
+
+                        <EditText
+                            android:id="@+id/et_ikev2_esp_proposal"
+                            style="@style/FieldValue"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="e.g. aes256-sha256"
+                            android:inputType="textNoSuggestions" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Written to strongSwan VpnProfile: setLocalId, setRemoteId, setExcludedSubnets, setMTU, setPort, setIkeProposal, setEspProposal. The bundled strongSwan wrapper verifies the server certificate by default and exposes no separate strict-cert toggle."
                             android:textColor="?attr/ot_text_hint"
                             android:textSize="10sp" />
                     </LinearLayout>
@@ -2671,6 +2713,13 @@
 
                     <RadioButton
                         android:id="@+id/rb_ikev2_cert"
+                        style="@style/DenseRadio"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Certificate (IKE_AUTH)" />
+
+                    <RadioButton
+                        android:id="@+id/rb_ikev2_eap_tls"
                         style="@style/DenseRadio"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"

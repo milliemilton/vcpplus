@@ -174,6 +174,9 @@ public class Profile {
     public String ikev2RemoteId = "";
     public String ikev2ExcludedSubnets = "";
     public String ikev2Mtu = "";
+    public String ikev2Port = "";          // "" = default 500/4500; else strongSwan setPort
+    public String ikev2IkeProposal = "";   // "" = strongSwan default IKE proposal
+    public String ikev2EspProposal = "";   // "" = strongSwan default ESP proposal
 
     // ---- SSH advanced ----
     public boolean sshCompression = false;     // zlib compression requested from the server
@@ -643,6 +646,9 @@ public class Profile {
             o.put("ikev2RemoteId", ikev2RemoteId);
             o.put("ikev2ExcludedSubnets", ikev2ExcludedSubnets);
             o.put("ikev2Mtu", ikev2Mtu);
+        o.put("ikev2Port", ikev2Port);
+        o.put("ikev2IkeProposal", ikev2IkeProposal);
+        o.put("ikev2EspProposal", ikev2EspProposal);
 
             o.put("sshCompression", sshCompression);
             o.put("sshHostKeyPin", sshHostKeyPin);
@@ -788,6 +794,9 @@ public class Profile {
         p.ikev2RemoteId = o.optString("ikev2RemoteId", "");
         p.ikev2ExcludedSubnets = o.optString("ikev2ExcludedSubnets", "");
         p.ikev2Mtu = o.optString("ikev2Mtu", "");
+        p.ikev2Port = o.optString("ikev2Port", "");
+        p.ikev2IkeProposal = o.optString("ikev2IkeProposal", "");
+        p.ikev2EspProposal = o.optString("ikev2EspProposal", "");
 
         p.sshCompression = o.optBoolean("sshCompression", false);
         p.sshHostKeyPin = o.optString("sshHostKeyPin", "");

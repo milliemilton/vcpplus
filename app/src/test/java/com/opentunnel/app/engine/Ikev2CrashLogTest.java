@@ -23,7 +23,7 @@ public class Ikev2CrashLogTest {
     @Test
     public void formatCrashIncludesThreadExceptionAndStackTrace() {
         String text = Ikev2CrashLog.formatCrash(Thread.currentThread(), new IllegalStateException("boom"));
-        assertTrue(text.contains("=== ikev2 crash "));
+        assertTrue(text.contains("=== crash "));
         assertTrue(text.contains("thread: " + Thread.currentThread().getName()));
         assertTrue(text.contains("IllegalStateException: boom"));
         assertTrue(text.contains("at com.opentunnel.app.engine.Ikev2CrashLogTest"));

@@ -74,6 +74,11 @@ public final class Parsers {
                     if (first != null) {
                         org.json.JSONObject settings = first.optJSONObject("settings");
                         if (settings != null) {
+                            // Flat form (Xray-core v26.12.22): address/port under settings.
+                            if (settings.has("address")) {
+                                p.server = settings.optString("address", "");
+                                p.port = settings.optInt("port", 0);
+                            }
                             org.json.JSONArray vnext = settings.optJSONArray("vnext");
                             if (vnext != null && vnext.length() > 0) {
                                 org.json.JSONObject v = vnext.optJSONObject(0);

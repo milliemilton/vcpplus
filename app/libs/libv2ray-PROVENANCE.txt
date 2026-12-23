@@ -1,0 +1,15 @@
+libv2ray.aar provenance
+=======================
+Source: 2dust/AndroidLibXrayLite official GitHub release v26.12.22
+Release: https://github.com/2dust/AndroidLibXrayLite/releases/tag/v26.12.22
+Published: 2026-12-23T03:05:43Z
+Asset: libv2ray.aar (63,393,802 bytes)
+SHA-256: 6dd2e2a0d7a07713790b96109020667594db920153c5a0e924a7dbfa166330e0
+Verified 2026-12-23 against the digest reported by the GitHub API for that
+release asset; a fresh download from the official release URL matched the
+digest and the file in this directory byte-for-byte.
+API verified in classes.jar: libv2ray.Libv2ray (initCoreEnv(String,String),
+checkVersionX(), newCoreController(CoreCallbackHandler)),
+libv2ray.CoreController (startLoop(String,int), stopLoop(),
+queryAllOutboundTrafficStats()), libv2ray.CoreCallbackHandler
+(startup(), shutdown(), onEmitStatus(long,String)).

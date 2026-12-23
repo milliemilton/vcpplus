@@ -40,10 +40,12 @@ public class XrayConfigBuilderTest {
         JSONObject proxy = outbounds.getJSONObject(0);
         assertEquals("proxy", proxy.getString("tag"));
         assertEquals("vless", proxy.getString("protocol"));
-        JSONObject vnext = proxy.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0);
-        assertEquals("example.com", vnext.getString("address"));
-        assertEquals(8443, vnext.getInt("port"));
-        assertEquals("11111111-2222-3333-4444-555555555555", vnext.getJSONArray("users").getJSONObject(0).getString("id"));
+        JSONObject settings = proxy.getJSONObject("settings");
+        assertFalse(settings.has("vnext"));
+        assertEquals("example.com", settings.getString("address"));
+        assertEquals(8443, settings.getInt("port"));
+        assertEquals("11111111-2222-3333-4444-555555555555", settings.getString("id"));
+        assertEquals("none", settings.getString("encryption"));
         JSONObject stream = proxy.getJSONObject("streamSettings");
         assertEquals("ws", stream.getString("network"));
         assertEquals("tls", stream.getString("security"));
@@ -116,8 +118,9 @@ public class XrayConfigBuilderTest {
             if ("dialer-proxy".equals(o.optString("tag"))) {
                 hasDialer = true;
                 assertEquals("socks", o.getString("protocol"));
-                assertEquals("127.0.0.1", o.getJSONObject("settings").getJSONArray("servers").getJSONObject(0).getString("address"));
-                assertEquals(1080, o.getJSONObject("settings").getJSONArray("servers").getJSONObject(0).getInt("port"));
+                assertFalse(o.getJSONObject("settings").has("servers"));
+                assertEquals("127.0.0.1", o.getJSONObject("settings").getString("address"));
+                assertEquals(1080, o.getJSONObject("settings").getInt("port"));
             }
         }
         assertTrue(hasDialer);
@@ -131,7 +134,9 @@ public class XrayConfigBuilderTest {
         JSONObject troot = new JSONObject(XrayConfigBuilder.build(t));
         JSONObject tp = troot.getJSONArray("outbounds").getJSONObject(0);
         assertEquals("trojan", tp.getString("protocol"));
-        JSONObject tserver = tp.getJSONObject("settings").getJSONArray("servers").getJSONObject(0);
+        JSONObject tserver = tp.getJSONObject("settings");
+        assertFalse(tserver.has("servers"));
+        assertEquals("t.example.com", tserver.getString("address"));
         assertEquals("pw", tserver.getString("password"));
         assertEquals("tls", tp.getJSONObject("streamSettings").getString("security"));
 
@@ -139,7 +144,8 @@ public class XrayConfigBuilderTest {
         JSONObject sroot = new JSONObject(XrayConfigBuilder.build(s));
         JSONObject sp = sroot.getJSONArray("outbounds").getJSONObject(0);
         assertEquals("shadowsocks", sp.getString("protocol"));
-        JSONObject sserver = sp.getJSONObject("settings").getJSONArray("servers").getJSONObject(0);
+        JSONObject sserver = sp.getJSONObject("settings");
+        assertFalse(sserver.has("servers"));
         assertEquals("aes-256-gcm", sserver.getString("method"));
         assertEquals("secret", sserver.getString("password"));
     }
@@ -166,8 +172,13 @@ public class XrayConfigBuilderTest {
         }
         assertTrue(hasDnsOut);
         assertEquals("dns-out", root.getJSONObject("routing").getJSONArray("rules").getJSONObject(0).getString("outboundTag"));
-        // The user's outbound is preserved
+        // The user's outbound is preserved and migrated to the flat form
         assertEquals("my-out", outbounds.getJSONObject(0).getString("tag"));
+        JSONObject rawSettings = outbounds.getJSONObject(0).getJSONObject("settings");
+        assertFalse(rawSettings.has("vnext"));
+        assertEquals("raw.example.com", rawSettings.getString("address"));
+        assertEquals(443, rawSettings.getInt("port"));
+        assertEquals("u", rawSettings.getString("id"));
     }
 
     @Test
